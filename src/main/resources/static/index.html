@@ -2691,17 +2691,21 @@
   }
 
   function lbTable(entries, header, stat) {
-    const rows = entries.map(e => `
+    const rows = entries.map(e => {
+      const team = MLB_TEAMS.find(t => t.id === e.teamId);
+      const abbrev = team ? team.abbrev : e.teamAbbrev || '—';
+      return `
       <tr>
         <td class="rank">${e.rank}</td>
         <td class="player" onclick="goToSchedule(${e.teamId})">${e.playerName}</td>
         <td class="team">
           <img src="https://www.mlbstatic.com/team-logos/team-cap-on-dark/${e.teamId}.svg"
                style="width:14px;height:14px;vertical-align:middle;margin-right:4px;opacity:0.75" onerror="this.style.display='none'"/>
-          ${e.teamAbbrev}
+          ${abbrev}
         </td>
         <td class="val">${e.statValue}</td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
     return `
       <div class="sb-board">
         <div class="sb-board-header"><span class="sb-board-title">${header}</span></div>
