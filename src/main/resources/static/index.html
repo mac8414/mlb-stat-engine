@@ -1519,6 +1519,7 @@
   }
 
   function loadPlayerFromLeader(name, year) {
+    switchTab('stats');
     document.getElementById('player-name').value = name;
     document.getElementById('player-year').value = year;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2697,7 +2698,7 @@
       return `
       <tr>
         <td class="rank">${e.rank}</td>
-        <td class="player" onclick="goToSchedule(${e.teamId})">${e.playerName}</td>
+        <td class="player" onclick="loadPlayerFromLeader('${e.playerName}', new Date().getFullYear())">${e.playerName}</td>
         <td class="team">
           <img src="https://www.mlbstatic.com/team-logos/team-cap-on-dark/${e.teamId}.svg"
                style="width:14px;height:14px;vertical-align:middle;margin-right:4px;opacity:0.75" onerror="this.style.display='none'"/>
