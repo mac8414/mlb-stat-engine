@@ -1018,6 +1018,43 @@
     .roster-table td.pos { color: #006747; font-size: 0.7rem; letter-spacing: 1px; }
     .roster-table td.stat { text-align: right; }
     .roster-table td.stat.key { color: #52c47c; font-family: 'Oswald', sans-serif; }
+    /* ── LEADERBOARD TAB ────────────────────────────────────── */
+    .lb-cat-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+    .lb-cat-btn {
+      background: #071a0e; border: 1px solid #103c28; color: #245c3c;
+      font-family: 'Share Tech Mono', monospace; font-size: 0.72rem;
+      letter-spacing: 1px; padding: 7px 14px; cursor: pointer;
+      transition: all 0.15s; border-radius: 2px;
+    }
+    .lb-cat-btn:hover { color: #52c47c; border-color: #006747; background: #0b2014; }
+    .lb-cat-btn.active { color: #52c47c; border-color: #006747; background: #0d2a18; }
+    .lb-group-toggle { display: flex; gap: 0; margin-bottom: 16px; }
+    .lb-toggle-btn {
+      background: #071a0e; border: 1px solid #103c28; color: #245c3c;
+      font-family: 'Oswald', sans-serif; font-size: 0.8rem; letter-spacing: 2px;
+      padding: 8px 22px; cursor: pointer; transition: all 0.15s;
+    }
+    .lb-toggle-btn:first-child { border-radius: 2px 0 0 2px; }
+    .lb-toggle-btn:last-child  { border-radius: 0 2px 2px 0; border-left: none; }
+    .lb-toggle-btn.active { color: #52c47c; background: #0d2a18; border-color: #006747; }
+    .lb-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .lb-table th { font-family: 'Oswald', sans-serif; font-size: 0.65rem; letter-spacing: 3px;
+      color: #245c3c; text-transform: uppercase; padding: 8px 12px;
+      text-align: left; border-bottom: 1px solid #103c28; white-space: nowrap; }
+    .lb-table th.val { text-align: right; color: #006747; }
+    .lb-table td { padding: 10px 12px; border-bottom: 1px solid #071a0e; vertical-align: middle; }
+    .lb-table tr:hover td { background: #071a0e; }
+    .lb-table td.rank { font-family: 'Oswald', sans-serif; color: #103c28; font-size: 0.9rem; width: 32px; }
+    .lb-table tr:nth-child(1) td.rank { color: #f5c542; font-size: 1.1rem; }
+    .lb-table tr:nth-child(2) td.rank { color: #aaa; }
+    .lb-table tr:nth-child(3) td.rank { color: #cd7f32; }
+    .lb-table td.player { font-family: 'Oswald', sans-serif; font-size: 0.95rem; color: #f0f0e0; cursor: pointer; }
+    .lb-table td.player:hover { color: #52c47c; }
+    .lb-table td.team { font-size: 0.72rem; color: #245c3c; }
+    .lb-table td.val { text-align: right; font-family: 'Oswald', sans-serif;
+      font-size: 1.1rem; color: #52c47c; letter-spacing: 1px; }
+    .lb-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 800px) { .lb-panels { grid-template-columns: 1fr; } }
     /* ── NEWS TAB ───────────────────────────────────────────── */
     .news-team-btn {
       display: block; width: 100%; text-align: left;
@@ -1063,6 +1100,7 @@
   <button class="tab-btn" id="tab-scoreboard" onclick="switchTab('scoreboard')">&#9644; Scoreboard</button>
   <button class="tab-btn" id="tab-schedule" onclick="switchTab('schedule')">&#9644; Schedule</button>
   <button class="tab-btn" id="tab-roster" onclick="switchTab('roster')">&#9644; Roster</button>
+  <button class="tab-btn" id="tab-leaderboard" onclick="switchTab('leaderboard')">&#9644; Leaderboards</button>
   <button class="tab-btn" id="tab-standings" onclick="switchTab('standings')">&#9644; Standings</button>
   <button class="tab-btn" id="tab-playoff" onclick="switchTab('playoff')">&#9644; Playoff Picture</button>
   <button class="tab-btn" id="tab-news" onclick="switchTab('news')">&#9644; News</button>
@@ -1182,6 +1220,12 @@
       </div>
     </div>
     <div id="roster-board"></div>
+  </div>
+</div>
+
+<div id="leaderboard-view" class="hidden">
+  <div style="padding:28px 32px;max-width:1100px;margin:0 auto">
+    <div id="leaderboard-board"></div>
   </div>
 </div>
 
@@ -1499,7 +1543,7 @@
 
   // ─── TAB SWITCHING ───────────────────────────────────────────
   function switchTab(tab) {
-    ['stats','scoreboard','schedule','roster','standings','playoff','news'].forEach(t => {
+    ['stats','scoreboard','schedule','roster','leaderboard','standings','playoff','news'].forEach(t => {
       document.getElementById(t + '-view').classList.toggle('hidden', t !== tab);
       document.getElementById('tab-' + t).classList.toggle('active', t === tab);
     });
@@ -1507,6 +1551,7 @@
     if (tab === 'standings') loadStandings();
     if (tab === 'schedule') initScheduleTeams();
     if (tab === 'roster')   initRosterTeams();
+    if (tab === 'leaderboard') loadLeaderboards();
     if (tab === 'playoff') loadPlayoffPicture();
     if (tab === 'news') loadNews(0);
   }
@@ -2612,6 +2657,128 @@
     document.getElementById('player-name').value = name;
     document.getElementById('player-year').value = year || new Date().getFullYear();
     searchPlayer();
+  }
+
+  // ─── LEADERBOARDS ─────────────────────────────────────────────
+  const LB_HITTING = [
+    { label: 'HR',   stat: 'homeRuns',           group: 'hitting', header: 'Home Runs' },
+    { label: 'AVG',  stat: 'battingAverage',      group: 'hitting', header: 'Batting Average' },
+    { label: 'OPS',  stat: 'onBasePlusSlugging',  group: 'hitting', header: 'OPS' },
+    { label: 'RBI',  stat: 'runsBattedIn',        group: 'hitting', header: 'RBI' },
+    { label: 'SB',   stat: 'stolenBases',         group: 'hitting', header: 'Stolen Bases' },
+    { label: 'H',    stat: 'hits',                group: 'hitting', header: 'Hits' },
+    { label: 'R',    stat: 'runs',                group: 'hitting', header: 'Runs' },
+  ];
+  const LB_PITCHING = [
+    { label: 'ERA',  stat: 'earnedRunAverage',    group: 'pitching', header: 'ERA (Qualified)' },
+    { label: 'SO',   stat: 'strikeOuts',          group: 'pitching', header: 'Strikeouts' },
+    { label: 'WHIP', stat: 'whip',                group: 'pitching', header: 'WHIP (Qualified)' },
+    { label: 'W',    stat: 'wins',                group: 'pitching', header: 'Wins' },
+    { label: 'SV',   stat: 'saves',               group: 'pitching', header: 'Saves' },
+    { label: 'IP',   stat: 'inningsPitched',      group: 'pitching', header: 'Innings Pitched' },
+  ];
+
+  let lbActiveHit = 'homeRuns';
+  let lbActivePit = 'earnedRunAverage';
+  let lbCache = {};
+
+  async function fetchLeaderboard(group, stat) {
+    const key = `${group}:${stat}`;
+    if (lbCache[key]) return lbCache[key];
+    const data = await fetch(`/api/leaderboard?group=${group}&stat=${stat}&limit=10`).then(r => r.json());
+    lbCache[key] = data;
+    return data;
+  }
+
+  function lbTable(entries, header, stat) {
+    const rows = entries.map(e => `
+      <tr>
+        <td class="rank">${e.rank}</td>
+        <td class="player" onclick="goToSchedule(${e.teamId})">${e.playerName}</td>
+        <td class="team">
+          <img src="https://www.mlbstatic.com/team-logos/team-cap-on-dark/${e.teamId}.svg"
+               style="width:14px;height:14px;vertical-align:middle;margin-right:4px;opacity:0.75" onerror="this.style.display='none'"/>
+          ${e.teamAbbrev}
+        </td>
+        <td class="val">${e.statValue}</td>
+      </tr>`).join('');
+    return `
+      <div class="sb-board">
+        <div class="sb-board-header"><span class="sb-board-title">${header}</span></div>
+        <table class="lb-table">
+          <thead><tr>
+            <th class="rank">#</th>
+            <th>PLAYER</th>
+            <th>TEAM</th>
+            <th class="val">STAT</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  async function loadLeaderboards() {
+    const el = document.getElementById('leaderboard-board');
+    el.innerHTML = '<div class="spinner">[ LOADING... ]</div>';
+
+    const season = new Date().getFullYear();
+    const hitCat = LB_HITTING.find(c => c.stat === lbActiveHit) || LB_HITTING[0];
+    const pitCat = LB_PITCHING.find(c => c.stat === lbActivePit) || LB_PITCHING[0];
+
+    const [hitData, pitData] = await Promise.all([
+      fetchLeaderboard('hitting', lbActiveHit),
+      fetchLeaderboard('pitching', lbActivePit),
+    ]);
+
+    const hitBtns = LB_HITTING.map(c => `
+      <button class="lb-cat-btn${c.stat === lbActiveHit ? ' active' : ''}"
+              onclick="lbSelectHit('${c.stat}')">${c.label}</button>`).join('');
+    const pitBtns = LB_PITCHING.map(c => `
+      <button class="lb-cat-btn${c.stat === lbActivePit ? ' active' : ''}"
+              onclick="lbSelectPit('${c.stat}')">${c.label}</button>`).join('');
+
+    el.innerHTML = `
+      <div style="margin-bottom:24px">
+        <div style="font-family:'Oswald',sans-serif;font-size:1.4rem;color:#52c47c;letter-spacing:3px;margin-bottom:4px">
+          &#9644; ${season} MLB LEADERBOARDS
+        </div>
+        <div style="font-size:0.65rem;color:#245c3c;letter-spacing:2px">QUALIFIED PLAYERS · TOP 10</div>
+      </div>
+      <div class="lb-panels">
+        <div>
+          <div style="font-family:'Oswald',sans-serif;font-size:0.7rem;letter-spacing:3px;color:#245c3c;margin-bottom:8px">HITTING</div>
+          <div class="lb-cat-bar">${hitBtns}</div>
+          <div id="lb-hit-table">${lbTable(hitData, hitCat.header, lbActiveHit)}</div>
+        </div>
+        <div>
+          <div style="font-family:'Oswald',sans-serif;font-size:0.7rem;letter-spacing:3px;color:#245c3c;margin-bottom:8px">PITCHING</div>
+          <div class="lb-cat-bar">${pitBtns}</div>
+          <div id="lb-pit-table">${lbTable(pitData, pitCat.header, lbActivePit)}</div>
+        </div>
+      </div>`;
+  }
+
+  async function lbSelectHit(stat) {
+    lbActiveHit = stat;
+    const cat = LB_HITTING.find(c => c.stat === stat);
+    document.querySelectorAll('#leaderboard-board .lb-cat-bar:first-of-type .lb-cat-btn, .lb-panels > div:first-child .lb-cat-btn')
+      .forEach(b => b.classList.toggle('active', b.textContent.trim() === cat.label));
+    document.getElementById('lb-hit-table').innerHTML = '<div class="spinner">[ LOADING... ]</div>';
+    const data = await fetchLeaderboard('hitting', stat);
+    document.getElementById('lb-hit-table').innerHTML = lbTable(data, cat.header, stat);
+    // re-mark buttons
+    document.querySelectorAll('.lb-panels > div:first-child .lb-cat-btn')
+      .forEach(b => b.classList.toggle('active', b.textContent.trim() === cat.label));
+  }
+
+  async function lbSelectPit(stat) {
+    lbActivePit = stat;
+    const cat = LB_PITCHING.find(c => c.stat === stat);
+    document.getElementById('lb-pit-table').innerHTML = '<div class="spinner">[ LOADING... ]</div>';
+    const data = await fetchLeaderboard('pitching', stat);
+    document.getElementById('lb-pit-table').innerHTML = lbTable(data, cat.header, stat);
+    document.querySelectorAll('.lb-panels > div:last-child .lb-cat-btn')
+      .forEach(b => b.classList.toggle('active', b.textContent.trim() === cat.label));
   }
 
   // ─── NEWS ─────────────────────────────────────────────────────

@@ -1166,6 +1166,68 @@ public class PlayerService {
         return resp;
     }
 
+    public List<LeaderboardEntry> getLeaderboard(String group, String sortStat, int limit) {
+        List<LeaderboardEntry> entries = new ArrayList<>();
+        try {
+            int season = java.time.LocalDate.now(java.time.ZoneId.of("America/New_York")).getYear();
+            String url = "https://statsapi.mlb.com/api/v1/stats?stats=season&group=" + group
+                + "&season=" + season + "&limit=" + limit + "&sortStat=" + sortStat
+                + "&playerPool=qualified";
+            JSONObject json = new JSONObject(get(url));
+            JSONArray statsArr = json.optJSONArray("stats");
+            if (statsArr == null || statsArr.isEmpty()) return entries;
+            JSONArray splits = statsArr.getJSONObject(0).optJSONArray("splits");
+            if (splits == null) return entries;
+            for (int i = 0; i < splits.length(); i++) {
+                JSONObject split = splits.getJSONObject(i);
+                LeaderboardEntry e = new LeaderboardEntry();
+                e.rank       = i + 1;
+                JSONObject player = split.optJSONObject("player");
+                JSONObject team   = split.optJSONObject("team");
+                JSONObject stat   = split.optJSONObject("stat");
+                if (player == null || stat == null) continue;
+                e.playerId   = player.optInt("id");
+                e.playerName = player.optString("fullName","");
+                if (team != null) {
+                    e.teamId     = team.optInt("id");
+                    e.teamName   = team.optString("name","");
+                    e.teamAbbrev = team.optString("abbreviation","");
+                }
+                // Format stat value based on category
+                e.statValue = switch (sortStat) {
+                    case "battingAverage","sluggingPercentage","onBasePercentage","onBasePlusSlugging"
+                        -> stat.optString(statJsonKey(sortStat), "--");
+                    case "earnedRunAverage","whip"
+                        -> stat.optString(statJsonKey(sortStat), "--");
+                    default -> String.valueOf(stat.optInt(statJsonKey(sortStat), 0));
+                };
+                entries.add(e);
+            }
+        } catch (Exception ex) {
+            log.error("Error fetching leaderboard group={} stat={}", group, sortStat, ex);
+        }
+        return entries;
+    }
+
+    private String statJsonKey(String sortStat) {
+        return switch (sortStat) {
+            case "battingAverage"      -> "avg";
+            case "sluggingPercentage"  -> "slg";
+            case "onBasePercentage"    -> "obp";
+            case "onBasePlusSlugging"  -> "ops";
+            case "homeRuns"            -> "homeRuns";
+            case "runsBattedIn"        -> "rbi";
+            case "stolenBases"         -> "stolenBases";
+            case "earnedRunAverage"    -> "era";
+            case "whip"                -> "whip";
+            case "strikeOuts"          -> "strikeOuts";
+            case "wins"                -> "wins";
+            case "saves"               -> "saves";
+            case "inningsPitched"      -> "inningsPitched";
+            default                    -> sortStat;
+        };
+    }
+
     public List<NewsItem> getNews(String teamId) {
         List<NewsItem> items = new ArrayList<>();
         boolean isTeam = teamId != null && !teamId.isBlank() && !teamId.equals("0");

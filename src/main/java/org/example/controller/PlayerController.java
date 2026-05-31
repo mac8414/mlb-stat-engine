@@ -2,6 +2,7 @@ package org.example.controller;
 
 import org.example.model.RosterResponse;
 import org.example.model.NewsItem;
+import org.example.model.LeaderboardEntry;
 import org.example.model.GamePlayFeed;
 import org.example.model.LeadersResponse;
 import org.example.model.LiveGameDetail;
@@ -95,6 +96,15 @@ public class PlayerController {
     public List<NewsItem> getNews(@RequestParam(required = false) String teamId) {
         log.info("GET /api/news teamId={}", teamId);
         return playerService.getNews(teamId);
+    }
+
+    @GetMapping("/leaderboard")
+    public List<LeaderboardEntry> getLeaderboard(
+            @RequestParam(defaultValue = "hitting") String group,
+            @RequestParam(defaultValue = "homeRuns") String stat,
+            @RequestParam(defaultValue = "10") int limit) {
+        log.info("GET /api/leaderboard group={} stat={} limit={}", group, stat, limit);
+        return playerService.getLeaderboard(group, stat, Math.min(limit, 25));
     }
 
     @GetMapping("/playoff")
