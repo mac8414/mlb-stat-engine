@@ -1055,6 +1055,56 @@
       font-size: 1.1rem; color: #52c47c; letter-spacing: 1px; }
     .lb-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     @media (max-width: 800px) { .lb-panels { grid-template-columns: 1fr; } }
+    /* ── TIME CAPSULE TAB ───────────────────────────────────── */
+    .tc-date-hero {
+      text-align: center; margin-bottom: 32px; padding: 24px;
+      background: linear-gradient(180deg, #071a0e 0%, #030d07 100%);
+      border: 1px solid #103c28; border-radius: 4px;
+    }
+    .tc-date-big {
+      font-family: 'Oswald', sans-serif; font-size: 3rem; color: #006747;
+      letter-spacing: 6px; line-height: 1;
+    }
+    .tc-date-sub {
+      font-size: 0.65rem; color: #245c3c; letter-spacing: 4px; margin-top: 6px;
+    }
+    .tc-card {
+      display: flex; align-items: center; gap: 16px;
+      padding: 14px 20px; border-bottom: 1px solid #071a0e;
+      transition: background 0.15s;
+    }
+    .tc-card:hover { background: #071a0e; }
+    .tc-year {
+      font-family: 'Oswald', sans-serif; font-size: 1.4rem; color: #245c3c;
+      min-width: 52px; text-align: center; line-height: 1;
+    }
+    .tc-year.postseason { color: #f5c542; }
+    .tc-logos { display: flex; align-items: center; gap: 4px; min-width: 80px; }
+    .tc-logos img { width: 28px; height: 28px; object-fit: contain; }
+    .tc-vs { font-size: 0.6rem; color: #245c3c; margin: 0 2px; }
+    .tc-info { flex: 1; }
+    .tc-matchup {
+      font-family: 'Oswald', sans-serif; font-size: 0.95rem; color: #d0d0c0;
+      letter-spacing: 1px;
+    }
+    .tc-matchup .team-link { color: #d0d0c0; }
+    .tc-matchup .team-link:hover { color: #52c47c; }
+    .tc-desc { font-size: 0.65rem; color: #245c3c; letter-spacing: 2px; margin-top: 3px; }
+    .tc-desc.postseason { color: #b8962a; }
+    .tc-score {
+      font-family: 'Oswald', sans-serif; font-size: 1.2rem; color: #52c47c;
+      text-align: right; min-width: 48px; white-space: nowrap;
+    }
+    .tc-funfact {
+      margin-top: 24px; padding: 20px 24px;
+      background: #071a0e; border: 1px solid #103c28; border-left: 3px solid #006747;
+      border-radius: 4px;
+    }
+    .tc-funfact-label {
+      font-family: 'Oswald', sans-serif; font-size: 0.6rem; letter-spacing: 3px;
+      color: #006747; margin-bottom: 8px;
+    }
+    .tc-funfact-text { font-size: 0.85rem; color: #2a6844; line-height: 1.6; }
     /* ── NEWS TAB ───────────────────────────────────────────── */
     .news-team-btn {
       display: block; width: 100%; text-align: left;
@@ -1104,6 +1154,7 @@
   <button class="tab-btn" id="tab-standings" onclick="switchTab('standings')">&#9644; Standings</button>
   <button class="tab-btn" id="tab-playoff" onclick="switchTab('playoff')">&#9644; Playoff Picture</button>
   <button class="tab-btn" id="tab-news" onclick="switchTab('news')">&#9644; News</button>
+  <button class="tab-btn" id="tab-timecapsule" onclick="switchTab('timecapsule')">&#9644; Time Capsule</button>
 </nav>
 
 <div id="stats-view">
@@ -1282,6 +1333,12 @@
     <div style="flex:1;padding:24px 32px;overflow-y:auto">
       <div id="news-feed"><div class="spinner">[ LOADING... ]</div></div>
     </div>
+  </div>
+</div>
+
+<div id="timecapsule-view" class="hidden">
+  <div style="padding:28px 32px;max-width:1000px;margin:0 auto">
+    <div id="timecapsule-board"></div>
   </div>
 </div>
 
@@ -1544,7 +1601,7 @@
 
   // ─── TAB SWITCHING ───────────────────────────────────────────
   function switchTab(tab) {
-    ['stats','scoreboard','schedule','roster','leaderboard','standings','playoff','news'].forEach(t => {
+    ['stats','scoreboard','schedule','roster','leaderboard','standings','playoff','news','timecapsule'].forEach(t => {
       document.getElementById(t + '-view').classList.toggle('hidden', t !== tab);
       document.getElementById('tab-' + t).classList.toggle('active', t === tab);
     });
@@ -1555,6 +1612,7 @@
     if (tab === 'leaderboard') loadLeaderboards();
     if (tab === 'playoff') loadPlayoffPicture();
     if (tab === 'news') loadNews(0);
+    if (tab === 'timecapsule') loadTimeCapsule();
   }
 
   // ─── SCOREBOARD ──────────────────────────────────────────────
@@ -2824,6 +2882,261 @@
           </div>
         </div>`;
     }).join('');
+  }
+
+  // ─── TIME CAPSULE ─────────────────────────────────────────────
+  let tcLoaded = false;
+
+  const MONTH_NAMES = ['','January','February','March','April','May','June',
+                       'July','August','September','October','November','December'];
+
+  // Keyed by "M-D". category: record | milestone | debut | trade | game | award | tragedy | other
+  const MLB_HISTORY = {
+    "1-9":  [{year:1934,text:"Dizzy Dean and his brother Paul were signed by the St. Louis Cardinals, beginning a historic partnership that would lead to a World Series title that same year.",cat:"milestone"}],
+    "1-29": [{year:1936,text:"Ty Cobb, Babe Ruth, Honus Wagner, Christy Mathewson, and Walter Johnson became the first five players inducted into the Baseball Hall of Fame.",cat:"milestone"}],
+    "2-3":  [{year:1948,text:"Babe Ruth made his final public appearance at Yankee Stadium for the 25th anniversary celebration of the park he helped build.",cat:"milestone"}],
+    "2-6":  [{year:1895,text:"Babe Ruth was born in Baltimore, Maryland. He would go on to hit 714 home runs and become the most iconic player in baseball history.",cat:"milestone"}],
+    "2-7":  [{year:1950,text:"Joe DiMaggio signed a $100,000 contract — the first time any baseball player reached that salary milestone.",cat:"milestone"}],
+    "3-1":  [{year:1973,text:"The American League adopted the designated hitter rule, forever changing how baseball was played and igniting a debate that lasted for decades.",cat:"milestone"}],
+    "3-8":  [{year:1999,text:"Joe DiMaggio, 'The Yankee Clipper,' passed away at age 84. He held the longest hitting streak in baseball history at 56 consecutive games.",cat:"tragedy"}],
+    "3-11": [{year:1997,text:"Interleague play was announced for the 1997 season — the first time American League and National League teams would play regular season games against each other.",cat:"milestone"}],
+    "3-14": [{year:1888,text:"The first professional baseball game played under electric lights was held in Ft. Wayne, Indiana, as an exhibition between teams from Indianapolis and the Mets.",cat:"milestone"}],
+    "3-15": [{year:2006,text:"The World Baseball Classic was played for the first time. Japan defeated Cuba in the inaugural final, establishing international baseball as a marquee event.",cat:"milestone"}],
+    "4-1":  [{year:1984,text:"Pete Rose was hired as a player-manager for the Cincinnati Reds, returning to the team where he starred for 16 seasons.",cat:"milestone"}],
+    "4-4":  [{year:1974,text:"Hank Aaron tied Babe Ruth's all-time home run record of 714 on Opening Day in Cincinnati, setting the stage for his record-breaking moment four days later.",cat:"record"}],
+    "4-6":  [{year:1973,text:"Ron Blomberg of the New York Yankees became the first designated hitter in MLB history, drawing a bases-loaded walk in the opening day lineup.",cat:"debut"}],
+    "4-7":  [{year:1969,text:"The Montreal Expos and San Diego Padres played their very first games ever, as MLB expanded to Canada for the first time.",cat:"debut"},
+              {year:1995,text:"After a 232-day players' strike — the longest work stoppage in professional sports history — MLB finally resumed play.",cat:"milestone"}],
+    "4-8":  [{year:1974,text:"Hank Aaron hit his 715th home run off Dodgers pitcher Al Downing, surpassing Babe Ruth's record. Aaron received a standing ovation from the Atlanta crowd.",cat:"record"}],
+    "4-11": [{year:1947,text:"Jackie Robinson signed his contract with the Brooklyn Dodgers, making him the first Black player in the modern major leagues just four days before his debut.",cat:"milestone"}],
+    "4-12": [{year:1954,text:"Hank Aaron debuted for the Milwaukee Braves, going 0-for-5. He would go on to play 23 seasons and break Babe Ruth's home run record.",cat:"debut"}],
+    "4-14": [{year:1910,text:"President William Howard Taft threw out the first ceremonial first pitch of the baseball season, starting a tradition that continues to this day.",cat:"milestone"}],
+    "4-15": [{year:1947,text:"Jackie Robinson debuted for the Brooklyn Dodgers, breaking baseball's color barrier and becoming the first Black player in the modern major leagues. He went 0-for-3 but scored the winning run.",cat:"milestone"}],
+    "4-18": [{year:1923,text:"Yankee Stadium opened its doors for the first time. Babe Ruth hit a three-run home run in the third inning, earning the park its nickname: 'The House That Ruth Built.'",cat:"milestone"}],
+    "4-22": [{year:1970,text:"Tom Seaver of the Mets struck out 19 batters, including 10 consecutive to end the game — both records at the time.",cat:"record"}],
+    "4-23": [{year:1999,text:"Fernando Tatís Sr. of the Cardinals hit two grand slams in a single inning — the only player ever to accomplish the feat. Both came off Chan Ho Park.",cat:"record"}],
+    "4-24": [{year:2001,text:"Barry Bonds hit his 500th career home run. He would finish with 762, the all-time record.",cat:"record"}],
+    "4-27": [{year:1983,text:"Nolan Ryan recorded his 3,509th career strikeout, passing Walter Johnson for the all-time record. He would finish with 5,714.",cat:"record"}],
+    "4-28": [{year:1961,text:"Roger Maris hit his first home run of the season — he would hit 61 by October 1st, breaking Babe Ruth's single-season record.",cat:"milestone"}],
+    "4-29": [{year:1986,text:"Roger Clemens struck out 20 batters against the Mariners — a new major league record at the time. He would repeat the feat 10 years later.",cat:"record"}],
+    "4-30": [{year:1961,text:"Willie Mays hit four home runs in a single game against the Milwaukee Braves — one of the most dominant individual offensive performances in history.",cat:"record"}],
+    "5-1":  [{year:1991,text:"Rickey Henderson stole his 939th career base, passing Lou Brock to become baseball's all-time stolen base leader. He stopped the game and held the base aloft.",cat:"record"},
+              {year:1991,text:"Nolan Ryan threw his seventh no-hitter at age 44, making him the oldest pitcher to throw a no-no and the only pitcher ever to throw seven in his career.",cat:"record"}],
+    "5-2":  [{year:1939,text:"Lou Gehrig took himself out of the Yankees lineup, ending his consecutive games streak at 2,130. He was diagnosed with ALS shortly after.",cat:"tragedy"}],
+    "5-5":  [{year:1904,text:"Cy Young pitched the first perfect game in the modern era, retiring all 27 batters he faced for the Boston Americans.",cat:"record"}],
+    "5-6":  [{year:1915,text:"Babe Ruth hit his first career home run off pitcher Jack Warhop of the New York Yankees, beginning one of the most prolific power-hitting careers in history.",cat:"debut"}],
+    "5-7":  [{year:1959,text:"Harvey Haddix of the Pirates threw 12 perfect innings — the greatest pitched game never won. He lost in the 13th when an error, a walk, and a double ended his perfecto.",cat:"game"}],
+    "5-8":  [{year:1968,text:"Catfish Hunter pitched the first regular-season perfect game in 46 years, blanking the Minnesota Twins for Oakland.",cat:"record"}],
+    "5-9":  [{year:1984,text:"Pete Rose singled for his 4,000th career hit, becoming only the second player in history (after Ty Cobb) to reach that plateau.",cat:"record"}],
+    "5-10": [{year:2010,text:"Armando Galarraga of the Tigers had a perfect game taken away by an incorrect safe call at first base on the final out — one of the most heartbreaking moments in baseball history.",cat:"game"}],
+    "5-11": [{year:1963,text:"Sandy Koufax threw his second career no-hitter, striking out 11 Giants. He would throw four total — all between 1962 and 1965.",cat:"record"}],
+    "5-12": [{year:1955,text:"Stan Musial hit his 1,800th career RBI, setting a National League record at the time.",cat:"record"}],
+    "5-13": [{year:1958,text:"Roy Campanella, paralyzed from a car accident, was honored at a special night game at the Los Angeles Coliseum attended by 93,103 fans — a then-record baseball attendance.",cat:"milestone"}],
+    "5-15": [{year:1941,text:"Joe DiMaggio's 56-game hitting streak began with a single off Edgar Smith. It would last until July 17 and remains one of baseball's most unassailable records.",cat:"record"}],
+    "5-17": [{year:1998,text:"David Wells pitched a perfect game for the Yankees against the Twins — only the 15th perfect game in baseball history. He reportedly pitched it hungover.",cat:"record"}],
+    "5-18": [{year:1912,text:"Ty Cobb went into the stands at Hilltop Park in New York and attacked a heckler. He was suspended indefinitely, prompting his Detroit teammates to stage baseball's first player strike.",cat:"milestone"}],
+    "5-19": [{year:2010,text:"Roy Halladay pitched a perfect game against the Florida Marlins, one of only 23 in MLB history.",cat:"record"}],
+    "5-20": [{year:2004,text:"The San Francisco Giants retired Willie Mays' number 24 in a ceremony at SBC Park, honoring arguably the greatest all-around player in history.",cat:"milestone"}],
+    "5-24": [{year:1935,text:"The first night game in Major League Baseball history was played at Crosley Field in Cincinnati, under newly installed electric lights. The Reds beat the Phillies 2-1.",cat:"milestone"}],
+    "5-25": [{year:1935,text:"Babe Ruth hit his final three home runs, including the last of his career — number 714 — at Forbes Field in Pittsburgh. He retired from baseball 12 days later.",cat:"milestone"}],
+    "5-26": [{year:1959,text:"Pittsburgh's Harvey Haddix retired 36 consecutive batters over 12 innings but lost his perfect game bid in the 13th — still considered the greatest pitching performance ever.",cat:"game"}],
+    "5-28": [{year:1951,text:"Willie Mays made his major league debut for the Giants, going 0-for-5. It was a rough start for the player who many consider the greatest of all time.",cat:"debut"}],
+    "5-30": [{year:1922,text:"The Supreme Court ruled that baseball was exempt from antitrust laws, a decision that shaped the sport's labor relations for decades.",cat:"milestone"}],
+    "6-1":  [{year:1925,text:"Lou Gehrig began his consecutive games streak for the Yankees, replacing Wally Pipp at first base. He would not miss another game until 1939 — 2,130 straight.",cat:"record"},
+              {year:1975,text:"Charlie Finley of the Oakland A's tried to sell Joe Rudi and Rollie Fingers mid-season for $1 million each. Commissioner Bowie Kuhn voided the transactions.",cat:"milestone"}],
+    "6-2":  [{year:2010,text:"Armando Galarraga's perfect game was broken up by Jim Joyce's incorrect safe call with two outs in the 9th. Joyce famously apologized afterward with tears.",cat:"game"}],
+    "6-3":  [{year:1932,text:"Lou Gehrig hit four home runs in a single game — the only American Leaguer ever to do so. He was overshadowed by John McGraw retiring that same day.",cat:"record"}],
+    "6-4":  [{year:1974,text:"'Ten Cent Beer Night' in Cleveland devolved into a riot, with fans storming the field in the 9th inning. The Indians forfeited the game to the Texas Rangers.",cat:"milestone"}],
+    "6-6":  [{year:1892,text:"Kid Nichols pitched his second shutout in two days, a feat virtually impossible by modern pitching standards.",cat:"record"}],
+    "6-8":  [{year:1995,text:"Cal Ripken Jr. played in his 2,009th consecutive game, passing Everett Scott's American League record. He would go on to play 2,632 straight games total.",cat:"record"}],
+    "6-10": [{year:1944,text:"Joe Nuxhall became the youngest player in MLB history, pitching for the Cincinnati Reds at just 15 years, 10 months, and 11 days old.",cat:"debut"}],
+    "6-11": [{year:2003,text:"Six Houston Astros pitchers combined to throw a no-hitter against the Yankees — the first combined no-hitter in the regular season in 26 years.",cat:"record"}],
+    "6-12": [{year:1970,text:"Dock Ellis allegedly threw his famous no-hitter against San Diego while under the influence of LSD — one of baseball's most controversial and strange legends.",cat:"game"}],
+    "6-13": [{year:1948,text:"Babe Ruth made his final public appearance, wearing his No. 3 Yankee uniform, with over 49,000 fans at Yankee Stadium for a 25th anniversary celebration.",cat:"milestone"}],
+    "6-15": [{year:1938,text:"Johnny Vander Meer threw his second consecutive no-hitter, defeating Brooklyn 6-0. He remains the only pitcher in MLB history to throw back-to-back no-hitters.",cat:"record"}],
+    "6-16": [{year:1978,text:"Ron Guidry of the Yankees struck out 18 batters against the Angels, setting an AL record for left-handed pitchers.",cat:"record"}],
+    "6-17": [{year:1978,text:"Ron Guidry posted a 13-0 record at the All-Star break, on his way to one of the most dominant pitching seasons in Yankees history (25-3, 1.74 ERA).",cat:"milestone"}],
+    "6-18": [{year:1953,text:"The Boston Red Sox scored 17 runs in a single inning against the Detroit Tigers — a modern MLB record that still stands.",cat:"record"}],
+    "6-19": [{year:1846,text:"The first recorded baseball game under modern rules was played at Elysian Fields in Hoboken, New Jersey. The New York Nine beat the Knickerbockers 23-1.",cat:"milestone"}],
+    "6-20": [{year:2015,text:"Max Scherzer of the Nationals struck out 17 Mets in a one-hit gem, then threw a no-hitter four days later — one of the most dominant stretches in recent memory.",cat:"record"}],
+    "6-21": [{year:1964,text:"Jim Bunning of the Phillies threw a perfect game against the Mets on Father's Day, the first NL perfecto in 84 years. Bunning later became a U.S. Senator.",cat:"record"}],
+    "6-23": [{year:1917,text:"Babe Ruth punched umpire Brick Owens and was ejected after walking the first batter. Ernie Shore came in, caught the baserunner stealing, and retired all 26 remaining batters.",cat:"game"}],
+    "6-24": [{year:1962,text:"Maury Wills of the Dodgers stole his 57th base of the season, breaking the NL single-season record. He would finish with 104.",cat:"record"}],
+    "6-26": [{year:1976,text:"The Montreal Expos and Philadelphia Phillies played the first MLB game outside the US on a permanent basis — at Olympic Stadium in Montreal.",cat:"milestone"}],
+    "6-28": [{year:2003,text:"Sammy Sosa was ejected from a game after his bat shattered and was found to contain cork. He claimed it was a batting practice bat used by mistake.",cat:"milestone"}],
+    "6-30": [{year:1908,text:"Cy Young pitched his third career no-hitter — one of only three players ever to throw that many.",cat:"record"}],
+    "7-1":  [{year:1941,text:"Ted Williams was hitting .405 at the All-Star break, on his way to a .406 final average — the last time any player hit .400 over a full season.",cat:"record"}],
+    "7-2":  [{year:1963,text:"Juan Marichal and Warren Spahn locked into one of the greatest pitching duels in history — 16 scoreless innings until Willie Mays hit a walk-off homer in the 16th.",cat:"game"}],
+    "7-3":  [{year:2004,text:"Ichiro Suzuki broke the All-Star Game record for hits in a single season with his 100th hit before the break, en route to 262 for the year.",cat:"record"}],
+    "7-4":  [{year:1939,text:"Lou Gehrig gave his famous 'luckiest man' farewell speech at Yankee Stadium before 62,000 fans. He had been diagnosed with ALS two weeks earlier.",cat:"milestone"}],
+    "7-9":  [{year:1955,text:"Stan Musial of the Cardinals hit three home runs in the All-Star Game — one as the first batter and two more later — a then-record three-homer All-Star performance.",cat:"record"}],
+    "7-10": [{year:1934,text:"Carl Hubbell struck out five future Hall of Famers in a row at the All-Star Game — Ruth, Gehrig, Foxx, Simmons, and Cronin. It cemented his legend.",cat:"game"}],
+    "7-11": [{year:1914,text:"Babe Ruth made his professional pitching debut for the minor league Baltimore Orioles, going 6-innings in a win.",cat:"debut"}],
+    "7-13": [{year:1934,text:"Carl Hubbell threw 46 consecutive scoreless innings for the Giants, setting the NL record.",cat:"record"}],
+    "7-14": [{year:1968,text:"The Houston Astrodome hosted the first All-Star Game in an indoor domed stadium — a novelty that drew enormous national attention.",cat:"milestone"}],
+    "7-17": [{year:1941,text:"Joe DiMaggio's 56-game hitting streak ended when Cleveland's pitchers Al Smith and Jim Bagby held him hitless. He then started a new 16-game streak the next day.",cat:"record"}],
+    "7-18": [{year:1999,text:"David Cone of the Yankees pitched a perfect game against the Montreal Expos on Yogi Berra Day — with Don Larsen, the man who threw the 1956 World Series perfect game, in attendance.",cat:"record"}],
+    "7-22": [{year:2007,text:"Barry Bonds hit his 755th home run, tying Hank Aaron's all-time record. He broke it four days later.",cat:"record"}],
+    "7-24": [{year:1983,text:"The 'Pine Tar Game': George Brett's go-ahead homer against the Yankees was initially ruled out because pine tar extended too high on his bat. The game was later replayed from that point.",cat:"game"}],
+    "7-25": [{year:1956,text:"Mickey Mantle hit one of the longest home runs ever measured — a 565-foot shot at Griffith Stadium that became the stuff of legend.",cat:"record"}],
+    "7-26": [{year:2007,text:"Barry Bonds hit his 756th home run off Mike Bacsik of the Nationals, passing Hank Aaron to become baseball's all-time home run leader. He finished with 762.",cat:"record"}],
+    "7-28": [{year:1994,text:"Tony Gwynn was batting .394 before the players' strike ended the season, his closest brush with a .400 average.",cat:"milestone"}],
+    "8-1":  [{year:1972,text:"Roberto Clemente recorded his 3,000th hit — the last of his career. He died tragically in a plane crash delivering relief supplies to Nicaragua on New Year's Eve.",cat:"record"}],
+    "8-4":  [{year:1985,text:"Tom Seaver won his 300th game, one of the most celebrated milestones in pitching history.",cat:"record"},
+              {year:1985,text:"Rod Carew became the 16th player in history to record his 3,000th career hit.",cat:"record"}],
+    "8-5":  [{year:1921,text:"The first radio broadcast of a Major League Baseball game aired on KDKA in Pittsburgh — the Pirates vs. Phillies. Harold Arlin was the announcer.",cat:"milestone"}],
+    "8-6":  [{year:1935,text:"Babe Ruth officially retired from baseball, ending a career in which he hit 714 home runs and transformed the game forever.",cat:"milestone"}],
+    "8-7":  [{year:2007,text:"Barry Bonds hit his 756th career home run, breaking Hank Aaron's all-time record. Commissioner Bud Selig witnessed it in person.",cat:"record"}],
+    "8-11": [{year:1929,text:"The Philadelphia Athletics became the first team to put numbers on player uniforms permanently — a practice that quickly spread across MLB.",cat:"milestone"}],
+    "8-12": [{year:1994,text:"The players' strike began, ultimately canceling the 1994 World Series for the first time since 1904.",cat:"milestone"}],
+    "8-22": [{year:1965,text:"Juan Marichal hit catcher John Roseboro over the head with his bat in one of the ugliest brawls in baseball history. He was suspended for 8 games.",cat:"milestone"}],
+    "8-26": [{year:1939,text:"The first MLB game broadcast on television aired — the Reds vs. Dodgers at Ebbets Field. Red Barber called the game for W2XBS.",cat:"milestone"}],
+    "9-1":  [{year:1971,text:"The Pittsburgh Pirates fielded the first all-Black and Latino starting lineup in MLB history. They beat the Phillies 10-7.",cat:"milestone"}],
+    "9-4":  [{year:1993,text:"Mark Whiten hit four home runs and drove in 12 runs in a single game for the Cardinals — tying Jim Bottomley's 1924 single-game RBI record.",cat:"record"}],
+    "9-6":  [{year:1995,text:"Cal Ripken Jr. played in his 2,131st consecutive game, breaking Lou Gehrig's 'Iron Man' record. He was given a standing ovation that lasted over 22 minutes.",cat:"record"}],
+    "9-7":  [{year:2016,text:"Jose Fernandez of the Marlins, one of the game's brightest young stars, died in a boating accident at age 24.",cat:"tragedy"}],
+    "9-8":  [{year:1998,text:"Mark McGwire hit his 62nd home run of the season, breaking Roger Maris' record. He finished with 70. Sammy Sosa also finished at 66.",cat:"record"}],
+    "9-11": [{year:1985,text:"Pete Rose singled off Eric Show for career hit number 4,192, breaking Ty Cobb's all-time record. A tearful Rose circled first base to a standing ovation.",cat:"record"}],
+    "9-13": [{year:1988,text:"Orel Hershiser of the Dodgers broke Don Drysdale's record by throwing his 59th consecutive scoreless inning.",cat:"record"}],
+    "9-16": [{year:1924,text:"Walter Johnson won his only World Series ring — his team, the Washington Senators, defeated the Giants in a memorable Game 7.",cat:"milestone"}],
+    "9-17": [{year:1987,text:"Mark McGwire hit his 49th home run, setting the single-season rookie home run record.",cat:"record"}],
+    "9-20": [{year:2008,text:"Yankee Stadium hosted its final regular season game. Derek Jeter gave an emotional speech to the home crowd before the team's move to the new stadium.",cat:"milestone"}],
+    "9-22": [{year:1963,text:"Stan Musial played his final MLB game. 'Stan the Man' retired with 3,630 career hits — a National League record at the time.",cat:"milestone"}],
+    "9-25": [{year:2016,text:"Jose Fernandez pitched his final game, a brilliant 7-inning, 12-strikeout performance just days before his death.",cat:"milestone"}],
+    "9-28": [{year:1941,text:"Ted Williams went 6-for-8 in a season-ending doubleheader to finish at .406, refusing to sit out and protect his average. He is the last player to hit .400.",cat:"record"}],
+    "9-29": [{year:1954,text:"Willie Mays made 'The Catch' in Game 1 of the World Series — a full-speed, over-the-shoulder grab of Vic Wertz's 425-foot drive that is considered the greatest defensive play ever.",cat:"game"}],
+    "9-30": [{year:1927,text:"Babe Ruth hit his 60th home run of the season, breaking his own record. His mark stood for 34 years until Roger Maris hit 61 in 1961.",cat:"record"}],
+    "10-1": [{year:1961,text:"Roger Maris hit his 61st home run on the final day of the season, breaking Babe Ruth's 34-year-old record. Only 23,154 fans witnessed it at Yankee Stadium.",cat:"record"},
+              {year:1903,text:"The Boston Americans played Pittsburgh in the first game of the modern World Series. The series would go 8 games, with Boston winning the championship.",cat:"milestone"},
+              {year:1932,text:"Babe Ruth allegedly 'called his shot' in Game 3 of the World Series, pointing to center field before hitting a towering home run off Charlie Root of the Cubs.",cat:"game"}],
+    "10-2": [{year:1978,text:"Bucky Dent hit a stunning 3-run home run over Fenway Park's Green Monster in a one-game AL East playoff, crushing Red Sox fans and sending the Yankees to the postseason.",cat:"game"}],
+    "10-3": [{year:1951,text:"Bobby Thomson hit 'The Shot Heard 'Round the World' — a walk-off 3-run homer in the 9th inning to win the NL pennant for the Giants over the Dodgers.",cat:"game"}],
+    "10-6": [{year:1926,text:"Grover Cleveland Alexander struck out Tony Lazzeri with the bases loaded in the 7th inning of Game 7, then held on for a Cardinals World Series title over the Yankees.",cat:"game"}],
+    "10-7": [{year:2001,text:"Barry Bonds hit his 71st, 72nd, and 73rd home runs of the season, breaking Mark McGwire's record. It was the final day of the regular season.",cat:"record"}],
+    "10-8": [{year:1956,text:"Don Larsen threw the only perfect game in World Series history — the Yankees' Yogi Berra leaped into his arms after the final out in one of baseball's most iconic images.",cat:"record"}],
+    "10-9": [{year:1916,text:"Babe Ruth pitched a 14-inning complete game shutout for the Red Sox to win Game 2 of the World Series — one of the great pitching performances in Fall Classic history.",cat:"game"}],
+    "10-10":[{year:2003,text:"Aaron Boone hit a walk-off home run in the 11th inning of ALCS Game 7 against the Red Sox, sending the Yankees to the World Series on a stunning Mariano Rivera-blown save.",cat:"game"}],
+    "10-11":[{year:1906,text:"The 'Hitless Wonder' White Sox opened the World Series against the mighty Cubs. The Sox won in 6 games — still one of the biggest upsets in Fall Classic history.",cat:"milestone"}],
+    "10-13":[{year:1960,text:"Bill Mazeroski hit a walk-off home run in the 9th inning of Game 7 to give Pittsburgh the World Series title over the Yankees — the only time a WS has ended on a walk-off homer.",cat:"game"}],
+    "10-14":[{year:2003,text:"Marlins manager Jack McKeon was 72 years old when his team reached the World Series, becoming the oldest manager to win the Fall Classic.",cat:"milestone"}],
+    "10-15":[{year:1988,text:"Kirk Gibson, barely able to walk due to injuries, pinch-hit in the 9th inning of World Series Game 1 and hit a two-run walk-off homer off Dennis Eckersley. It remains the most dramatic moment in postseason history.",cat:"game"}],
+    "10-16":[{year:1969,text:"The 'Miracle Mets,' a 100-1 longshot at the season's start, defeated the Baltimore Orioles to win the World Series in just their eighth year of existence.",cat:"milestone"}],
+    "10-17":[{year:1989,text:"The Loma Prieta earthquake struck San Francisco 30 minutes before Game 3 of the 'Bay Bridge' World Series, killing 63 people and delaying the Series for 10 days.",cat:"tragedy"}],
+    "10-18":[{year:1977,text:"Reggie Jackson hit three home runs in Game 6 of the World Series — each on the first pitch. No player has ever hit three home runs in a single World Series game before or since.",cat:"record"}],
+    "10-20":[{year:2004,text:"Dave Roberts stole second base in the 9th inning of ALCS Game 4, then scored on a single to cut the Yankees' lead to 4-3. The Red Sox would win in 4 straight to complete the comeback.",cat:"game"}],
+    "10-21":[{year:1975,text:"Carlton Fisk hit a 12th-inning walk-off home run in Game 6 of the World Series, waving the ball fair as he ran down the line. The Red Sox lost Game 7 the next night.",cat:"game"}],
+    "10-22":[{year:1986,text:"Roger Clemens was removed from Game 6 with the Mets trailing. Bill Buckner's error on a Mookie Wilson grounder through his legs let the Mets win in extra innings. The Red Sox lost the Series.",cat:"game"}],
+    "10-23":[{year:1993,text:"Joe Carter hit a walk-off three-run home run off Mitch Williams in the bottom of the 9th to give the Toronto Blue Jays the World Series title. Only the second walk-off WS-clinching homer in history.",cat:"game"}],
+    "10-25":[{year:1986,text:"The infamous Bill Buckner game: Mookie Wilson's grounder rolled through Buckner's legs in the 10th inning of Game 6, giving the Mets new life. They won Game 7 two days later.",cat:"game"}],
+    "10-27":[{year:2004,text:"The Boston Red Sox swept the St. Louis Cardinals to win the World Series — their first championship in 86 years and the end of the 'Curse of the Bambino.'",cat:"milestone"},
+              {year:2011,text:"The St. Louis Cardinals won one of the greatest World Series games ever played — Game 6 featured two Cardinals 2-strike, 2-out comebacks before David Freese's walk-off homer in the 11th.",cat:"game"}],
+    "10-28":[{year:2009,text:"Nick Swisher and Johnny Damon of the Yankees helped complete a ALCS comeback, sending New York to the World Series.",cat:"milestone"}],
+    "10-29":[{year:1959,text:"The Dodgers won the World Series in their first year in Los Angeles, defeating the White Sox at the LA Coliseum before the largest crowd in Series history.",cat:"milestone"}],
+    "11-1": [{year:2001,text:"Tino Martinez hit a tying two-run homer in the bottom of the 9th of Game 4, followed by Scott Brosius doing the same in Game 5. The Yankees won both in extra innings in one of the most dramatic World Series ever.",cat:"game"}],
+    "11-4": [{year:2001,text:"The Arizona Diamondbacks defeated the Yankees in Game 7 on a Luis Gonzalez walk-off single off Mariano Rivera in the bottom of the 9th — one of the most stunning endings in World Series history.",cat:"game"}],
+    "11-5": [{year:2019,text:"The Washington Nationals won the World Series — the first title in franchise history, defeating the Astros in 7 games with all 7 games won by the road team.",cat:"milestone"}],
+    "12-8": [{year:1979,text:"Free agency changed baseball forever as Nolan Ryan signed with the Astros for $1 million per year, becoming the first $1M player in MLB history.",cat:"milestone"}],
+    "12-9": [{year:1992,text:"The Montreal Expos traded Pedro Martinez to the Dodgers for Delino DeShields — one of the most lopsided trades in baseball history.",cat:"trade"}],
+    "12-10":[{year:1997,text:"Mike Piazza was traded from the Dodgers to the Marlins, shocking baseball. The Marlins flipped him to the Mets 8 days later.",cat:"trade"}],
+    "12-13":[{year:2007,text:"The Mitchell Report on performance-enhancing drugs was released, naming 89 current and former players including Roger Clemens and Andy Pettitte.",cat:"milestone"}],
+    "12-19":[{year:2000,text:"Mike Mussina signed a $88.5M deal with the Yankees, beginning the era of mega free agent spending in baseball.",cat:"milestone"}],
+    "12-26":[{year:1919,text:"Red Sox owner Harry Frazee officially sold Babe Ruth to the New York Yankees for $100,000 and a $300,000 loan — the most infamous transaction in baseball history, reportedly to fund a Broadway play.",cat:"trade"}],
+  };
+
+  const FUN_FACTS = [
+    "Babe Ruth hit 714 home runs in his career — a record that stood for 39 years until Hank Aaron broke it in 1974.",
+    "Nolan Ryan pitched seven no-hitters, more than any other pitcher in MLB history.",
+    "Cal Ripken Jr. played 2,632 consecutive games, breaking Lou Gehrig's 'Iron Man' record in 1995.",
+    "Ichiro Suzuki holds the single-season hit record with 262 hits in 2004.",
+    "Ted Williams batted .406 in 1941 — the last player to hit .400 over a full season.",
+    "The New York Yankees have won 27 World Series championships, more than any other franchise.",
+    "Cy Young won 511 games in his career — a record so unbreakable that MLB named its top pitching award after him.",
+    "Joe DiMaggio's 56-game hitting streak in 1941 is considered one of the most unbreakable records in sports.",
+    "Barry Bonds holds the single-season home run record with 73 in 2001.",
+    "Rickey Henderson stole 130 bases in 1982, setting the all-time single-season record.",
+    "Mariano Rivera is the only player unanimously inducted into the Hall of Fame on the first ballot.",
+    "MLB uses approximately 900,000 baseballs per season — each one lasts about 6 pitches on average.",
+    "Roger Clemens struck out 20 batters in a single game — a feat he accomplished twice.",
+    "The Colorado Rockies sit at 5,280 feet elevation, giving batted balls roughly 9% more distance.",
+    "Pete Rose holds the all-time MLB hit record with 4,256 hits across his career.",
+    "Jackie Robinson broke the MLB color barrier on April 15, 1947, debuting for the Brooklyn Dodgers.",
+    "The 1919 Black Sox scandal saw eight White Sox players accused of intentionally losing the World Series.",
+    "Mike Trout has won three MVP awards and is considered the best player of his generation.",
+    "The first World Series was played in 1903 between the Boston Americans and Pittsburgh Pirates.",
+    "Only 23 perfect games have been thrown in MLB history — about one every five years.",
+    "Shohei Ohtani is the only player since Babe Ruth to both hit and pitch at an elite level in the same season.",
+    "The longest game in MLB history lasted 8 hours and 25 minutes over two days in 1984.",
+    "Wrigley Field opened in 1914 — making it the second-oldest MLB ballpark still in use.",
+    "The designated hitter rule was adopted by the AL in 1973 and by all of MLB in 2022.",
+    "Greg Maddux won four consecutive Cy Young Awards from 1992 to 1995.",
+  ];
+
+  function loadTimeCapsule() {
+    if (tcLoaded) return;
+    tcLoaded = true;
+    const el = document.getElementById('timecapsule-board');
+
+    const today = new Date();
+    const month = today.getMonth() + 1;
+    const day   = today.getDate();
+    const key   = `${month}-${day}`;
+
+    const monthName = MONTH_NAMES[month];
+    const suffix = day === 1 ? 'st' : day === 2 ? 'nd' : day === 3 ? 'rd' : 'th';
+    const events = MLB_HISTORY[key] || [];
+
+    const catIcon = { record:'🏆', milestone:'⭐', debut:'👋', trade:'🔄', game:'⚾', award:'🏅', tragedy:'🕊️', other:'📖' };
+    const catLabel = { record:'RECORD BROKEN', milestone:'HISTORIC MOMENT', debut:'DEBUT', trade:'TRADE', game:'ICONIC GAME', award:'AWARD', tragedy:'IN MEMORIAM', other:'ON THIS DAY' };
+
+    function eventCard(e) {
+      return `
+        <div class="tc-card" style="align-items:flex-start;gap:20px;padding:18px 24px">
+          <div style="text-align:center;min-width:56px">
+            <div class="tc-year" style="font-size:1.6rem">${e.year}</div>
+            <div style="font-size:1.3rem;margin-top:4px">${catIcon[e.cat]||'⚾'}</div>
+          </div>
+          <div style="flex:1">
+            <div style="font-family:'Oswald',sans-serif;font-size:0.6rem;letter-spacing:3px;color:${e.cat==='record'?'#f5c542':e.cat==='tragedy'?'#888':e.cat==='trade'?'#52c47c':'#006747'};margin-bottom:8px">
+              ${catLabel[e.cat]||'ON THIS DAY'}
+            </div>
+            <div style="font-size:0.92rem;color:#d0d0c0;line-height:1.65">${e.text}</div>
+          </div>
+        </div>`;
+    }
+
+    // Pick fun fact by day of year (rotating)
+    const doy = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
+    const funFact = FUN_FACTS[doy % FUN_FACTS.length];
+
+    let html = `
+      <div class="tc-date-hero">
+        <div class="tc-date-big">${monthName} ${day}<sup style="font-size:1.2rem">${suffix}</sup></div>
+        <div class="tc-date-sub">ON THIS DAY IN MLB HISTORY</div>
+      </div>`;
+
+    if (events.length > 0) {
+      html += `
+        <div class="sb-board" style="margin-bottom:24px">
+          <div class="sb-board-header"><span class="sb-board-title">THIS DATE IN BASEBALL</span></div>
+          ${events.map(eventCard).join('')}
+        </div>`;
+    } else {
+      html += `
+        <div class="sb-board" style="margin-bottom:24px">
+          <div class="sb-board-header"><span class="sb-board-title">THIS DATE IN BASEBALL</span></div>
+          <div style="padding:32px 24px;text-align:center;color:#245c3c;font-size:0.75rem;letter-spacing:2px">
+            NO MAJOR EVENTS RECORDED FOR THIS DATE
+          </div>
+        </div>`;
+    }
+
+    html += `
+      <div class="tc-funfact">
+        <div class="tc-funfact-label">⚾ DID YOU KNOW?</div>
+        <div class="tc-funfact-text">${funFact}</div>
+      </div>`;
+
+    el.innerHTML = html;
   }
 </script>
 </body>

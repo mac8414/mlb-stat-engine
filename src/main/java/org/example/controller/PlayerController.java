@@ -107,6 +107,17 @@ public class PlayerController {
         return playerService.getLeaderboard(group, stat, Math.min(limit, 25));
     }
 
+    @GetMapping("/onthisday")
+    public java.util.Map<String, Object> getOnThisDay(
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer day) {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("America/New_York"));
+        int m = (month != null) ? month : today.getMonthValue();
+        int d = (day   != null) ? day   : today.getDayOfMonth();
+        log.info("GET /api/onthisday month={} day={}", m, d);
+        return playerService.getOnThisDay(m, d);
+    }
+
     @GetMapping("/playoff")
     public PlayoffPicture getPlayoffPicture() {
         log.info("GET /api/playoff");

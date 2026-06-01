@@ -1228,6 +1228,117 @@ public class PlayerService {
         };
     }
 
+    private static final String[] FUN_FACTS = {
+        "Babe Ruth hit 714 home runs in his career — a record that stood for 39 years until Hank Aaron broke it in 1974.",
+        "Nolan Ryan pitched seven no-hitters, more than any other pitcher in MLB history.",
+        "Cal Ripken Jr. played 2,632 consecutive games, breaking Lou Gehrig's 'Iron Man' record in 1995.",
+        "The shortest game in MLB history lasted just 51 minutes — the Asheville Tourists vs. Winston-Salem in 1916.",
+        "Ichiro Suzuki holds the single-season hit record with 262 hits in 2004.",
+        "The first night game in MLB history was played on May 24, 1935, at Crosley Field in Cincinnati.",
+        "Ted Williams batted .406 in 1941 — the last player to hit .400 over a full season.",
+        "The New York Yankees have won 27 World Series championships, more than any other franchise.",
+        "Cy Young won 511 games in his career — a record so unbreakable that MLB named its top pitching award after him.",
+        "Joe DiMaggio's 56-game hitting streak in 1941 is considered one of the most unbreakable records in sports.",
+        "The Tampa Bay Rays once had 9 players hit home runs in a single game against the Yankees in 2019.",
+        "The longest game by innings in MLB history went 26 innings — Brooklyn vs. Boston in 1920.",
+        "Barry Bonds holds the single-season home run record with 73 in 2001.",
+        "Rickey Henderson stole 130 bases in 1982, setting the all-time single-season record.",
+        "The first World Series was played in 1903 between the Boston Americans and Pittsburgh Pirates.",
+        "Mariano Rivera is the only player unanimously inducted into the Hall of Fame on the first ballot.",
+        "MLB uses approximately 900,000 baseballs per season — each one lasts about 6 pitches.",
+        "Roger Clemens struck out 20 batters in a single game — a feat he accomplished twice.",
+        "The Colorado Rockies sit at 5,280 feet elevation, giving batted balls roughly 9% more distance.",
+        "The 1994 season was cancelled due to a strike — no World Series was played for the first time since 1904.",
+        "Pete Rose holds the all-time MLB hit record with 4,256 hits across his career.",
+        "Jackie Robinson broke the MLB color barrier on April 15, 1947, debuting for the Brooklyn Dodgers.",
+        "The longest hitting streak by a position player in a single season is Joe DiMaggio's 56 games in 1941.",
+        "The 1919 Black Sox scandal saw eight Chicago White Sox players accused of intentionally losing the World Series.",
+        "Dock Ellis threw a no-hitter on June 12, 1970, claiming he was under the influence of LSD at the time.",
+    };
+
+    public java.util.Map<String, Object> getOnThisDay(int month, int day) {
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+        List<OnThisDayItem> items = new ArrayList<>();
+
+        // Years to query: postseason winners, milestones, + recent 5 years
+        int currentYear = java.time.LocalDate.now(java.time.ZoneId.of("America/New_York")).getYear();
+        java.util.Set<Integer> yearsToCheck = new java.util.LinkedHashSet<>();
+        // Recent years
+        for (int y = currentYear - 1; y >= Math.max(currentYear - 5, 1980); y--) yearsToCheck.add(y);
+        // Classic championship / notable years
+        for (int y : new int[]{2024,2023,2022,2021,2020,2019,2018,2017,2016,2015,2013,2011,
+                                2007,2004,2001,2000,1998,1995,1993,1991,1988,1986,1984,1982,
+                                1980,1977,1975,1969,1960,1955,1951,1947,1941,1935,1927})
+            yearsToCheck.add(y);
+
+        String gameTypes = (month >= 9) ? "W,F,L,D,C,R" : "W,F,L,D,C,R";
+        for (int year : yearsToCheck) {
+            if (year >= currentYear) continue;
+            String dateStr = String.format("%d-%02d-%02d", year, month, day);
+            try {
+                String url = "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=" + dateStr
+                    + "&gameTypes=" + gameTypes + "&hydrate=team";
+                JSONObject json = new JSONObject(get(url));
+                if (json.optInt("totalGames", 0) == 0) continue;
+                JSONArray dates = json.optJSONArray("dates");
+                if (dates == null || dates.isEmpty()) continue;
+                JSONArray games = dates.getJSONObject(0).optJSONArray("games");
+                if (games == null) continue;
+                for (int i = 0; i < games.length(); i++) {
+                    JSONObject g = games.getJSONObject(i);
+                    String gType = g.optString("gameType", "R");
+                    boolean isPost = !gType.equals("R") && !gType.equals("E") && !gType.equals("S") && !gType.equals("A");
+
+                    // For regular season: only include if it's from a notable year we deliberately chose
+                    // and skip if we already have 12+ items
+                    if (!isPost && items.size() >= 12) continue;
+                    if (!isPost && items.stream().anyMatch(x -> x.year == year)) continue; // one RS game per year max
+
+                    JSONObject awayTeam = g.getJSONObject("teams").getJSONObject("away").optJSONObject("team");
+                    JSONObject homeTeam = g.getJSONObject("teams").getJSONObject("home").optJSONObject("team");
+                    if (awayTeam == null || homeTeam == null) continue;
+
+                    String status = g.getJSONObject("status").optString("detailedState","");
+                    if (!status.equals("Final") && !status.equals("Game Over")) continue;
+
+                    OnThisDayItem item = new OnThisDayItem();
+                    item.year             = year;
+                    item.gameType         = gType;
+                    item.isPostseason     = isPost;
+                    item.description      = g.optString("description", isPost ? "Postseason" : "Regular Season");
+                    item.seriesGameNumber = g.optInt("seriesGameNumber", 0);
+                    item.gamesInSeries    = g.optInt("gamesInSeries", 0);
+                    item.awayTeam         = awayTeam.optString("name","");
+                    item.homeTeam         = homeTeam.optString("name","");
+                    item.awayTeamId       = awayTeam.optInt("id",0);
+                    item.homeTeamId       = homeTeam.optInt("id",0);
+                    item.awayScore        = g.getJSONObject("teams").getJSONObject("away").optInt("score",0);
+                    item.homeScore        = g.getJSONObject("teams").getJSONObject("home").optInt("score",0);
+                    items.add(item);
+                }
+            } catch (Exception e) {
+                log.debug("OnThisDay skip year={} date={}: {}", year, dateStr, e.getMessage());
+            }
+        }
+
+        // Sort: postseason first, then by year descending
+        items.sort((a, b) -> {
+            if (a.isPostseason != b.isPostseason) return a.isPostseason ? -1 : 1;
+            return Integer.compare(b.year, a.year);
+        });
+
+        // Pick fun fact by day-of-year
+        int doy = java.time.LocalDate.of(2024, month, day <= 28 ? day : 28).getDayOfYear();
+        String funFact = FUN_FACTS[doy % FUN_FACTS.length];
+
+        result.put("month", month);
+        result.put("day", day);
+        result.put("games", items.subList(0, Math.min(items.size(), 15)));
+        result.put("funFact", funFact);
+        result.put("totalFound", items.size());
+        return result;
+    }
+
     public List<NewsItem> getNews(String teamId) {
         List<NewsItem> items = new ArrayList<>();
         boolean isTeam = teamId != null && !teamId.isBlank() && !teamId.equals("0");
