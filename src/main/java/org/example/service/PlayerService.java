@@ -38,7 +38,7 @@ public class PlayerService {
 
             JSONObject player;
             if (people.length() > 1 && (teamHint == null || teamHint.isBlank())) {
-                // Need  return candidate listdisambiguation 
+                // Multiple matches — return candidate list for disambiguation
                 List<PlayerMatch> matches = new ArrayList<>();
                 for (int i = 0; i < people.length(); i++) {
                     JSONObject p = people.getJSONObject(i);
@@ -1170,9 +1170,16 @@ public class PlayerService {
         List<LeaderboardEntry> entries = new ArrayList<>();
         try {
             int season = java.time.LocalDate.now(java.time.ZoneId.of("America/New_York")).getYear();
+            // Rate stats require qualified players (ERA, WHIP, AVG, OBP, SLG, OPS).
+            // Counting stats (saves, HR, RBI, SO, etc.) must use playerPool=all — closers and
+            // part-time players never meet the innings/PA thresholds for "qualified".
+            boolean isRateStat = sortStat.equals("earnedRunAverage") || sortStat.equals("whip")
+                || sortStat.equals("battingAverage") || sortStat.equals("onBasePercentage")
+                || sortStat.equals("sluggingPercentage") || sortStat.equals("onBasePlusSlugging");
+            String playerPool = isRateStat ? "qualified" : "all";
             String url = "https://statsapi.mlb.com/api/v1/stats?stats=season&group=" + group
                 + "&season=" + season + "&limit=" + limit + "&sortStat=" + sortStat
-                + "&playerPool=qualified";
+                + "&playerPool=" + playerPool;
             JSONObject json = new JSONObject(get(url));
             JSONArray statsArr = json.optJSONArray("stats");
             if (statsArr == null || statsArr.isEmpty()) return entries;

@@ -67,7 +67,7 @@
       93% { opacity:0.5; }
     }
 
-    /* MAIN  two columns */LAYOUT 
+    /* MAIN LAYOUT — two columns */
     .main-layout {
       display: grid;
       grid-template-columns: 1fr 380px;
@@ -137,7 +137,7 @@
     }
     button.search-btn:hover { background: #1c5438; box-shadow: 0 0 10px rgba(138,184,74,0.3); }
 
-    /*  rendered dynamically, hidden until needed */PICKER 
+    /* PICKER — rendered dynamically, hidden until needed */
     #picker {
       background: #071a0e;
       border: 2px solid #103c28;
@@ -997,12 +997,7 @@
       padding: 6px 12px 2px;
     }
     /* ── ROSTER TAB ─────────────────────────────────────────── */
-    .roster-section-label {
-      font-family: 'Oswald', sans-serif; font-size: 0.65rem;
-      letter-spacing: 3px; color: #245c3c; text-transform: uppercase;
-      padding: 16px 0 6px; border-bottom: 1px solid #103c28; margin-bottom: 2px;
-    }
-    .roster-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 20px; }
+    .roster-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
     .roster-table th {
       font-family: 'Oswald', sans-serif; font-size: 0.6rem; letter-spacing: 2px;
       color: #245c3c; text-transform: uppercase; padding: 6px 10px;
@@ -1022,8 +1017,8 @@
     .lb-cat-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
     .lb-cat-btn {
       background: #071a0e; border: 1px solid #103c28; color: #245c3c;
-      font-family: 'Share Tech Mono', monospace; font-size: 0.72rem;
-      letter-spacing: 1px; padding: 7px 14px; cursor: pointer;
+      font-family: 'Oswald', sans-serif; font-size: 0.72rem;
+      letter-spacing: 2px; text-transform: uppercase; padding: 7px 14px; cursor: pointer;
       transition: all 0.15s; border-radius: 2px;
     }
     .lb-cat-btn:hover { color: #52c47c; border-color: #006747; background: #0b2014; }
@@ -1137,7 +1132,6 @@
 
 <header>
   <h1>MLB Stat Engine</h1>
-  <h1>    </h1>
   <div class="bulb-row">
     <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
     <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
@@ -1369,7 +1363,7 @@
     resultEl.innerHTML = '';
 
     if (data.multipleMatches) {
-      // Build picker with label entirely in  only shown when neededJS 
+      // Build picker — injected into DOM, only shown when needed
       pickerEl.innerHTML = `
         <div class="panel-label">Multiple Players Found &mdash; Select One</div>
         <div id="picker-list" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>`;
@@ -2343,7 +2337,7 @@
     }
     const today = new Date().toISOString().slice(0,10);
     const games = data.games || [];
-    const teamColor = TEAM_COLORS[data.teamAbbrev] || '#245c3c';
+    const teamColor = TEAM_COLORS[data.teamName] || TEAM_COLORS[data.teamAbbrev] || '#006747';
 
     // Split into recent (last 15 completed + live) and upcoming
     const completed = games.filter(g => g.result === 'W' || g.result === 'L' || g.result === 'Live');
@@ -2639,7 +2633,7 @@
       return;
     }
 
-    const teamColor = TEAM_COLORS[data.teamName] || TEAM_COLORS[data.teamAbbrev] || '#006747';
+    const teamColor = TEAM_COLORS[data.teamAbbrev] || '#006747';
     const logoUrl = `https://www.mlbstatic.com/team-logos/${data.teamId}.svg`;
 
     function rosterTable(players, isPitcher) {
@@ -2692,22 +2686,23 @@
       { label: 'DESIGNATED HITTERS', players: data.dh, pitcher: false },
     ].filter(s => s.players && s.players.length > 0);
 
+    const playerCount = (data.pitchers?.length||0)+(data.catchers?.length||0)+(data.infielders?.length||0)+(data.outfielders?.length||0)+(data.dh?.length||0);
     board.innerHTML = `
-      <div style="display:flex;align-items:center;gap:20px;margin-bottom:24px">
+      <div class="schedule-record" style="display:flex;align-items:center;gap:16px;color:${teamColor};filter:brightness(1.5)">
         <img src="${logoUrl}" alt="${data.teamName}"
-             style="width:72px;height:72px;object-fit:contain;filter:drop-shadow(0 0 10px ${teamColor}88);cursor:pointer"
+             style="width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 0 6px ${teamColor}88);cursor:pointer"
              onclick="goToSchedule(${data.teamId})"
              onerror="this.style.display='none'"/>
         <div>
-          <div style="font-family:'Oswald',sans-serif;font-size:1.6rem;color:${teamColor};filter:brightness(1.4)">${data.teamName}</div>
-          <div style="font-size:0.65rem;letter-spacing:3px;color:#245c3c;margin-top:2px">2026 ACTIVE ROSTER · ${
-            (data.pitchers?.length||0)+(data.catchers?.length||0)+(data.infielders?.length||0)+(data.outfielders?.length||0)+(data.dh?.length||0)
-          } PLAYERS &nbsp; <span class="team-link" style="font-size:0.65rem" onclick="goToSchedule(${data.teamId})">VIEW SCHEDULE →</span></div>
+          <div style="font-size:1.3rem;letter-spacing:2px">${data.teamName}</div>
+          <div style="color:#245c3c;font-size:0.75rem;letter-spacing:1px">${new Date().getFullYear()} Active Roster &nbsp; <span class="team-link" style="font-size:0.7rem" onclick="goToSchedule(${data.teamId})">VIEW SCHEDULE →</span></div>
         </div>
       </div>
       ${sections.map(s => `
-        <div class="roster-section-label">${s.label}</div>
-        ${rosterTable(s.players, s.pitcher)}
+        <div class="sb-board" style="margin-bottom:20px">
+          <div class="sb-board-header"><span class="sb-board-title">${s.label}</span></div>
+          <div style="overflow-x:auto">${rosterTable(s.players, s.pitcher)}</div>
+        </div>
       `).join('')}`;
   }
 
