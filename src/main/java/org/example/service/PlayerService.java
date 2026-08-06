@@ -16,6 +16,10 @@ import java.time.Year;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 @Service
 public class PlayerService {
@@ -23,6 +27,20 @@ public class PlayerService {
     private static final Logger log = LoggerFactory.getLogger(PlayerService.class);
 
     private final HttpClient client = HttpClient.newHttpClient();
+
+    /** Player lookups fan out several independent MLB API calls; run them concurrently. */
+    private final ExecutorService apiPool = Executors.newFixedThreadPool(8, r -> {
+        Thread t = new Thread(r, "mlb-api");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private <T> CompletableFuture<T> async(Supplier<T> task) {
+        return CompletableFuture.supplyAsync(task, apiPool);
+    }
+
+    /** A career-best line: the stat value and the season it happened. */
+    private record BestSeason(String value, String season) {}
 
     public PlayerStatsResponse getPlayerStats(String name, String year, String teamHint) {
         PlayerStatsResponse response = new PlayerStatsResponse();
@@ -129,81 +147,47 @@ public class PlayerService {
                 response.error = "No stats found for " + response.fullName + " in " + year + ".";
             }
 
-            // Fetch recent form splits (L7/L14/L30) for the current season only
-            if (year.equals(String.valueOf(currentYear)) && (response.hitting != null || response.pitching != null)) {
-                try {
-                    String group = response.hitting != null ? "hitting" : "pitching";
-                    PlayerStatsResponse.RecentForm form = new PlayerStatsResponse.RecentForm();
-                    form.l7  = fetchSplit(id, group, year, 7);
-                    form.l14 = fetchSplit(id, group, year, 14);
-                    form.l30 = fetchSplit(id, group, year, 30);
-                    if (form.l7 != null || form.l14 != null || form.l30 != null) {
-                        response.recentForm = form;
-                    }
-                } catch (Exception ignored) {}
+            // A player with both lines (a pitcher who took a few ABs) reads as a pitcher unless
+            // he's a listed position player or two-way player.
+            response.pitcherView = response.pitching != null
+                    && (response.hitting == null || "Pitcher".equals(response.position));
+
+            // The remaining lookups only need the player id and are independent of each other,
+            // so fan them out rather than paying six round trips to the MLB API in series.
+            if (response.hitting != null || response.pitching != null) {
+                boolean isCurrentSeason = year.equals(String.valueOf(currentYear));
+                String group = response.pitcherView ? "pitching" : "hitting";
+
+                CompletableFuture<PlayerStatsResponse.Streak> streakF =
+                        async(() -> computeStreak(id, group, year, isCurrentSeason));
+                // Recent form is a current-season-only concept
+                CompletableFuture<PlayerStatsResponse.SplitLine> l7F  = splitAsync(isCurrentSeason, id, group, year, 7);
+                CompletableFuture<PlayerStatsResponse.SplitLine> l14F = splitAsync(isCurrentSeason, id, group, year, 14);
+                CompletableFuture<PlayerStatsResponse.SplitLine> l30F = splitAsync(isCurrentSeason, id, group, year, 30);
+                CompletableFuture<BestSeason> bestAvgF = async(() -> fetchCareerBestAvg(id));
+                CompletableFuture<BestSeason> bestEraF = async(() -> fetchCareerBestEra(id));
+
+                response.streak = streakF.join();
+
+                PlayerStatsResponse.RecentForm form = new PlayerStatsResponse.RecentForm();
+                form.l7  = l7F.join();
+                form.l14 = l14F.join();
+                form.l30 = l30F.join();
+                if (form.l7 != null || form.l14 != null || form.l30 != null) {
+                    response.recentForm = form;
+                }
+
+                BestSeason bestAvg = bestAvgF.join();
+                if (bestAvg != null) {
+                    response.careerBestAvg = bestAvg.value();
+                    response.careerBestAvgYear = bestAvg.season();
+                }
+                BestSeason bestEra = bestEraF.join();
+                if (bestEra != null) {
+                    response.careerBestEra = bestEra.value();
+                    response.careerBestEraYear = bestEra.season();
+                }
             }
-
-            // Fetch career best batting average
-            try {
-                String careerUrl = "https://statsapi.mlb.com/api/v1/people/" + id
-                        + "/stats?stats=yearByYear&group=hitting&sportId=1";
-                JSONArray careerStats = new JSONObject(get(careerUrl)).optJSONArray("stats");
-                if (careerStats != null && !careerStats.isEmpty()) {
-                    JSONArray splits = careerStats.getJSONObject(0).optJSONArray("splits");
-                    double bestAvg = -1;
-                    String bestYear = null;
-                    if (splits != null) {
-                        for (int i = 0; i < splits.length(); i++) {
-                            JSONObject split = splits.getJSONObject(i);
-                            String avgStr = split.getJSONObject("stat").optString("avg", "");
-                            String splitYear = split.optString("season", "");
-                            int atBats = split.getJSONObject("stat").optInt("atBats", 0);
-                            if (!avgStr.isEmpty() && atBats >= 50) {
-                                try {
-                                    double avg = Double.parseDouble(avgStr);
-                                    if (avg > bestAvg) { bestAvg = avg; bestYear = splitYear; }
-                                } catch (NumberFormatException ignored) {}
-                            }
-                        }
-                    }
-                    if (bestYear != null) {
-                        response.careerBestAvg = String.format("%.3f", bestAvg);
-                        response.careerBestAvgYear = bestYear;
-                    }
-                }
-            } catch (Exception ignored) {}
-
-            // Fetch career best ERA
-            try {
-                String pitchingCareerUrl = "https://statsapi.mlb.com/api/v1/people/" + id
-                        + "/stats?stats=yearByYear&group=pitching&sportId=1";
-                JSONArray careerPitching = new JSONObject(get(pitchingCareerUrl)).optJSONArray("stats");
-                if (careerPitching != null && !careerPitching.isEmpty()) {
-                    JSONArray splits = careerPitching.getJSONObject(0).optJSONArray("splits");
-                    double bestEra = Double.MAX_VALUE;
-                    String bestYear = null;
-                    if (splits != null) {
-                        for (int i = 0; i < splits.length(); i++) {
-                            JSONObject split = splits.getJSONObject(i);
-                            String eraStr = split.getJSONObject("stat").optString("era", "");
-                            String splitYear = split.optString("season", "");
-                            // Require minimum innings to avoid fluky small samples
-                            String ipStr = split.getJSONObject("stat").optString("inningsPitched", "0");
-                            double ip = Double.parseDouble(ipStr.isEmpty() ? "0" : ipStr);
-                            if (!eraStr.isEmpty() && ip >= 30) {
-                                try {
-                                    double era = Double.parseDouble(eraStr);
-                                    if (era < bestEra) { bestEra = era; bestYear = splitYear; }
-                                } catch (NumberFormatException ignored) {}
-                            }
-                        }
-                    }
-                    if (bestYear != null) {
-                        response.careerBestEra = String.format("%.2f", bestEra);
-                        response.careerBestEraYear = bestYear;
-                    }
-                }
-            } catch (Exception ignored) {}
         } catch (Exception e) {
             response.error = "Error fetching stats: " + e.getMessage();
         }
@@ -360,6 +344,262 @@ public class PlayerService {
         return body;
     }
 
+    private CompletableFuture<PlayerStatsResponse.SplitLine> splitAsync(boolean enabled, int id,
+                                                                        String group, String year, int games) {
+        return enabled ? async(() -> fetchSplit(id, group, year, games))
+                       : CompletableFuture.completedFuture(null);
+    }
+
+    /** Best qualifying batting average of a career (50+ AB, to keep cup-of-coffee seasons out). */
+    private BestSeason fetchCareerBestAvg(int id) {
+        try {
+            String url = "https://statsapi.mlb.com/api/v1/people/" + id
+                    + "/stats?stats=yearByYear&group=hitting&sportId=1";
+            JSONArray careerStats = new JSONObject(get(url)).optJSONArray("stats");
+            if (careerStats == null || careerStats.isEmpty()) return null;
+            JSONArray splits = careerStats.getJSONObject(0).optJSONArray("splits");
+            if (splits == null) return null;
+
+            double bestAvg = -1;
+            String bestYear = null;
+            for (int i = 0; i < splits.length(); i++) {
+                JSONObject split = splits.getJSONObject(i);
+                String avgStr = split.getJSONObject("stat").optString("avg", "");
+                int atBats = split.getJSONObject("stat").optInt("atBats", 0);
+                if (avgStr.isEmpty() || atBats < 50) continue;
+                try {
+                    double avg = Double.parseDouble(avgStr);
+                    if (avg > bestAvg) { bestAvg = avg; bestYear = split.optString("season", ""); }
+                } catch (NumberFormatException ignored) {}
+            }
+            return bestYear != null ? new BestSeason(String.format("%.3f", bestAvg), bestYear) : null;
+        } catch (Exception e) {
+            log.debug("Could not fetch career best AVG for player {}: {}", id, e.getMessage());
+            return null;
+        }
+    }
+
+    /** Best qualifying ERA of a career (30+ IP, to avoid fluky small samples). */
+    private BestSeason fetchCareerBestEra(int id) {
+        try {
+            String url = "https://statsapi.mlb.com/api/v1/people/" + id
+                    + "/stats?stats=yearByYear&group=pitching&sportId=1";
+            JSONArray careerPitching = new JSONObject(get(url)).optJSONArray("stats");
+            if (careerPitching == null || careerPitching.isEmpty()) return null;
+            JSONArray splits = careerPitching.getJSONObject(0).optJSONArray("splits");
+            if (splits == null) return null;
+
+            double bestEra = Double.MAX_VALUE;
+            String bestYear = null;
+            for (int i = 0; i < splits.length(); i++) {
+                JSONObject split = splits.getJSONObject(i);
+                JSONObject stat = split.getJSONObject("stat");
+                String eraStr = stat.optString("era", "");
+                String ipStr = stat.optString("inningsPitched", "0");
+                if (eraStr.isEmpty()) continue;
+                try {
+                    if (Double.parseDouble(ipStr.isEmpty() ? "0" : ipStr) < 30) continue;
+                    double era = Double.parseDouble(eraStr);
+                    if (era < bestEra) { bestEra = era; bestYear = split.optString("season", ""); }
+                } catch (NumberFormatException ignored) {}
+            }
+            return bestYear != null ? new BestSeason(String.format("%.2f", bestEra), bestYear) : null;
+        } catch (Exception e) {
+            log.debug("Could not fetch career best ERA for player {}: {}", id, e.getMessage());
+            return null;
+        }
+    }
+
+    private static final String[] MONTH_ABBREV =
+            {"JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"};
+
+    /** "2026-08-03" -> "AUG 3" */
+    private String shortDate(String iso) {
+        try {
+            LocalDate d = LocalDate.parse(iso);
+            return MONTH_ABBREV[d.getMonthValue() - 1] + " " + d.getDayOfMonth();
+        } catch (Exception e) {
+            return iso;
+        }
+    }
+
+    /** Outs -> baseball innings notation (10 outs -> "3.1") */
+    private String outsToIp(int outs) {
+        return (outs / 3) + "." + (outs % 3);
+    }
+
+    /**
+     * Current hitting / scoreless-outing streak from the season game log.
+     * When {@code currentSeason} is false the season's longest streak is returned instead,
+     * since an "active" streak is meaningless for a season already in the books.
+     */
+    private PlayerStatsResponse.Streak computeStreak(int playerId, String group,
+                                                     String season, boolean currentSeason) {
+        try {
+            String url = "https://statsapi.mlb.com/api/v1/people/" + playerId
+                    + "/stats?stats=gameLog&group=" + group + "&gameType=R&season=" + season;
+            JSONArray statsArr = new JSONObject(get(url)).optJSONArray("stats");
+            if (statsArr == null || statsArr.isEmpty()) return null;
+            JSONArray splits = statsArr.getJSONObject(0).optJSONArray("splits");
+            if (splits == null || splits.isEmpty()) return null;
+            // MLB returns the game log oldest-first
+            return group.equals("pitching")
+                    ? pitchingStreak(splits, currentSeason)
+                    : hittingStreak(splits, currentSeason);
+        } catch (Exception e) {
+            log.debug("Could not compute streak for player {} ({}): {}", playerId, group, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * MLB rule 9.23(a): a hitting streak survives a game in which every plate appearance was a
+     * walk, HBP, interference or sacrifice bunt — but a sacrifice fly with no hit ends it.
+     * Such a game is neither counted nor treated as a break.
+     */
+    private boolean skipsStreak(JSONObject stat) {
+        return stat.optInt("hits") == 0
+                && stat.optInt("atBats") == 0
+                && stat.optInt("sacFlies") == 0;
+    }
+
+    private PlayerStatsResponse.Streak hittingStreak(JSONArray splits, boolean currentSeason) {
+        if (!currentSeason) {
+            int best = 0, run = 0;
+            String runStart = null, bestStart = null, bestEnd = null;
+            for (int i = 0; i < splits.length(); i++) {
+                JSONObject sp = splits.getJSONObject(i);
+                JSONObject st = sp.getJSONObject("stat");
+                if (skipsStreak(st)) continue;
+                if (st.optInt("hits") > 0) {
+                    if (run == 0) runStart = sp.optString("date", "");
+                    run++;
+                    if (run > best) { best = run; bestStart = runStart; bestEnd = sp.optString("date", ""); }
+                } else {
+                    run = 0;
+                }
+            }
+            if (best < 2) return null;
+            PlayerStatsResponse.Streak s = new PlayerStatsResponse.Streak();
+            s.type = "HIT";
+            s.games = best;
+            s.current = false;
+            s.label = best + "-GAME HIT STREAK";
+            s.detail = "SEASON BEST &middot; " + shortDate(bestStart) + " – " + shortDate(bestEnd);
+            return s;
+        }
+
+        // Active hit streak, walking back from the most recent game
+        int games = 0, hits = 0, atBats = 0, homeRuns = 0;
+        String since = null;
+        for (int i = splits.length() - 1; i >= 0; i--) {
+            JSONObject sp = splits.getJSONObject(i);
+            JSONObject st = sp.getJSONObject("stat");
+            if (skipsStreak(st)) continue;
+            if (st.optInt("hits") == 0) break;
+            games++;
+            hits     += st.optInt("hits");
+            atBats   += st.optInt("atBats");
+            homeRuns += st.optInt("homeRuns");
+            since = sp.optString("date", "");
+        }
+        if (games >= 2) {
+            PlayerStatsResponse.Streak s = new PlayerStatsResponse.Streak();
+            s.type = "HIT";
+            s.games = games;
+            s.current = true;
+            s.label = games + "-GAME HIT STREAK";
+            s.detail = hits + "-FOR-" + atBats
+                    + (homeRuns > 0 ? " &middot; " + homeRuns + " HR" : "")
+                    + (since != null && !since.isEmpty() ? " &middot; SINCE " + shortDate(since) : "");
+            return s;
+        }
+
+        // No streak — is he in a slide instead?
+        int cold = 0, coldAtBats = 0;
+        for (int i = splits.length() - 1; i >= 0; i--) {
+            JSONObject st = splits.getJSONObject(i).getJSONObject("stat");
+            if (skipsStreak(st)) continue;
+            if (st.optInt("hits") > 0) break;
+            cold++;
+            coldAtBats += st.optInt("atBats");
+        }
+        if (cold >= 2) {
+            PlayerStatsResponse.Streak s = new PlayerStatsResponse.Streak();
+            s.type = "HITLESS";
+            s.games = cold;
+            s.current = true;
+            s.label = "0-FOR-" + coldAtBats;
+            s.detail = cold + " GAMES SINCE LAST HIT";
+            return s;
+        }
+
+        return lastGameStreak(splits, "LAST GAME");
+    }
+
+    private PlayerStatsResponse.Streak pitchingStreak(JSONArray splits, boolean currentSeason) {
+        if (!currentSeason) {
+            int best = 0, run = 0;
+            String runStart = null, bestStart = null, bestEnd = null;
+            for (int i = 0; i < splits.length(); i++) {
+                JSONObject sp = splits.getJSONObject(i);
+                if (sp.getJSONObject("stat").optInt("earnedRuns") == 0) {
+                    if (run == 0) runStart = sp.optString("date", "");
+                    run++;
+                    if (run > best) { best = run; bestStart = runStart; bestEnd = sp.optString("date", ""); }
+                } else {
+                    run = 0;
+                }
+            }
+            if (best < 2) return null;
+            PlayerStatsResponse.Streak s = new PlayerStatsResponse.Streak();
+            s.type = "SCORELESS";
+            s.games = best;
+            s.current = false;
+            s.label = best + " SCORELESS OUTINGS";
+            s.detail = "SEASON BEST &middot; " + shortDate(bestStart) + " – " + shortDate(bestEnd);
+            return s;
+        }
+
+        int games = 0, outs = 0, strikeOuts = 0;
+        String since = null;
+        for (int i = splits.length() - 1; i >= 0; i--) {
+            JSONObject sp = splits.getJSONObject(i);
+            JSONObject st = sp.getJSONObject("stat");
+            if (st.optInt("earnedRuns") != 0) break;
+            games++;
+            outs       += st.optInt("outs");
+            strikeOuts += st.optInt("strikeOuts");
+            since = sp.optString("date", "");
+        }
+        if (games >= 2) {
+            PlayerStatsResponse.Streak s = new PlayerStatsResponse.Streak();
+            s.type = "SCORELESS";
+            s.games = games;
+            s.current = true;
+            s.label = games + " SCORELESS OUTINGS";
+            s.detail = outsToIp(outs) + " IP &middot; " + strikeOuts + " K"
+                    + (since != null && !since.isEmpty() ? " &middot; SINCE " + shortDate(since) : "");
+            return s;
+        }
+
+        return lastGameStreak(splits, "LAST OUTING");
+    }
+
+    /** Fallback badge: no streak either way, so show the most recent game line. */
+    private PlayerStatsResponse.Streak lastGameStreak(JSONArray splits, String label) {
+        JSONObject last = splits.getJSONObject(splits.length() - 1);
+        String summary = last.getJSONObject("stat").optString("summary", "");
+        if (summary.isEmpty()) return null;
+        PlayerStatsResponse.Streak s = new PlayerStatsResponse.Streak();
+        s.type = "NONE";
+        s.games = 0;
+        s.current = true;
+        s.label = label;
+        s.detail = shortDate(last.optString("date", "")) + " &middot; " + summary.toUpperCase();
+        return s;
+    }
+
     private PlayerStatsResponse.SplitLine fetchSplit(int playerId, String group, String season, int games) {
         try {
             String url = "https://statsapi.mlb.com/api/v1/people/" + playerId
@@ -429,8 +669,10 @@ public class PlayerService {
     public List<ScoreboardGame> getScores(String division, String date) {
         List<ScoreboardGame> games = new ArrayList<>();
         try {
-            // Map short division name to MLB API division name substring
+            // Map short division name to MLB API division name substring.
+            // null means "no filter" — show every game on the slate.
             String divFilter = switch (division.toUpperCase().replace("-", " ").trim()) {
+                case "ALL GAMES", "ALL" -> null;
                 case "AL EAST"    -> "American League East";
                 case "AL CENTRAL" -> "American League Central";
                 case "AL WEST"    -> "American League West";
@@ -463,7 +705,7 @@ public class PlayerService {
                 String homeDiv = homeTeam.optJSONObject("division") != null
                         ? homeTeam.getJSONObject("division").optString("name", "") : "";
 
-                if (!awayDiv.equals(divFilter) && !homeDiv.equals(divFilter)) continue;
+                if (divFilter != null && !awayDiv.equals(divFilter) && !homeDiv.equals(divFilter)) continue;
 
                 ScoreboardGame sg = new ScoreboardGame();
                 sg.gamePk     = g.optInt("gamePk", 0);

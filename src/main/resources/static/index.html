@@ -36,35 +36,41 @@
       color: #f0f0e0;
       text-shadow: 0 0 20px rgba(90,138,42,0.6);
     }
-    header .subtitle {
-      font-size: 0.7rem;
-      letter-spacing: 4px;
-      color: #006747;
-      margin-top: 4px;
-      text-transform: uppercase;
-    }
     .bulb-row {
       display: flex;
       justify-content: center;
       gap: 8px;
       margin-top: 10px;
     }
+    /* Marquee bulbs — light travels left to right, like the Fenway sign */
     .bulb {
       width: 8px; height: 8px;
       border-radius: 50%;
-      background: #006747;
-      box-shadow: 0 0 6px #006747;
-      animation: flicker 3s infinite;
+      background: #0a3d24;
+      box-shadow: 0 0 4px rgba(0,103,71,0.5);
+      animation: bulb-chase 2.1s infinite ease-in-out;
     }
-    .bulb:nth-child(2) { animation-delay: 0.4s; }
-    .bulb:nth-child(3) { animation-delay: 0.8s; }
-    .bulb:nth-child(4) { animation-delay: 1.2s; }
-    .bulb:nth-child(5) { animation-delay: 1.6s; }
-    .bulb:nth-child(6) { animation-delay: 2.0s; }
-    .bulb:nth-child(7) { animation-delay: 0.2s; }
-    @keyframes flicker {
-      0%,90%,100% { opacity:1; }
-      93% { opacity:0.5; }
+    .bulb:nth-child(2) { animation-delay: 0.3s; }
+    .bulb:nth-child(3) { animation-delay: 0.6s; }
+    .bulb:nth-child(4) { animation-delay: 0.9s; }
+    .bulb:nth-child(5) { animation-delay: 1.2s; }
+    .bulb:nth-child(6) { animation-delay: 1.5s; }
+    .bulb:nth-child(7) { animation-delay: 1.8s; }
+    @keyframes bulb-chase {
+      0%, 60%, 100% {
+        background: #0a3d24;
+        box-shadow: 0 0 4px rgba(0,103,71,0.5);
+        transform: scale(1);
+      }
+      12% {
+        background: #8dffbc;
+        box-shadow: 0 0 10px #52c47c, 0 0 20px rgba(82,196,124,0.55);
+        transform: scale(1.3);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bulb { animation: none; background: #006747; box-shadow: 0 0 6px #006747; }
+      .streak-hot .streak-icon { animation: none; }
     }
 
     /* MAIN LAYOUT — two columns */
@@ -168,6 +174,8 @@
       border-radius: 4px;
       overflow: hidden;
     }
+    /* Club color bleeding across the top of the card */
+    .team-stripe { height: 3px; width: 100%; }
 
     /* Player photo panel */
     .player-photo-panel {
@@ -283,6 +291,42 @@
     .heat-hot  { color: #7aff7a !important; text-shadow: 0 0 8px rgba(100,255,100,0.5); }
     .heat-cold { color: #ff7070 !important; text-shadow: 0 0 8px rgba(255,100,100,0.4); }
     .heat-warm { color: #ffe080 !important; }
+    /* STREAK BADGE */
+    .streak-badge {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 9px 20px;
+      border-bottom: 1px solid #0d3220;
+      background: #081d10;
+    }
+    .streak-icon { font-size: 0.85rem; line-height: 1; }
+    .streak-main {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.8rem; letter-spacing: 3px; text-transform: uppercase;
+    }
+    .streak-detail {
+      font-size: 0.6rem; letter-spacing: 2px; text-transform: uppercase;
+      color: #245c3c; margin-left: auto;
+    }
+    .streak-hot  { background: linear-gradient(90deg, #0b2e1c, #081d10); }
+    .streak-hot  .streak-main { color: #7aff7a; text-shadow: 0 0 8px rgba(100,255,100,0.45); }
+    .streak-hot  .streak-icon { animation: streak-flicker 2.4s ease-in-out infinite; }
+    .streak-cold { background: linear-gradient(90deg, #2a1010, #081d10); border-bottom-color: #3a1818; }
+    .streak-cold .streak-main { color: #ff7070; text-shadow: 0 0 8px rgba(255,100,100,0.35); }
+    .streak-cold .streak-detail { color: #7a3838; }
+    .streak-none .streak-main { color: #52c47c; }
+    @keyframes streak-flicker {
+      0%, 100% { opacity: 1;    transform: scale(1); }
+      50%      { opacity: 0.72; transform: scale(0.94); }
+    }
+
+    .form-legend {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 8px 8px 2px; font-size: 0.6rem; letter-spacing: 2px;
+      text-transform: uppercase; color: #245c3c;
+    }
+    .form-legend span { display: flex; align-items: center; gap: 5px; }
+    .heat-key { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+    .form-legend-note { margin-left: auto; color: #1a4830; letter-spacing: 1px; }
 
     /* LEADERS BOARD */
     .leaders-board {
@@ -372,6 +416,8 @@
       background: #04140c;
       border-bottom: 2px solid #103c28;
       display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
       gap: 0;
       padding: 0 32px;
     }
@@ -450,6 +496,8 @@
     }
     .div-btn:hover { border-color: #006747; color: #52c47c; }
     .div-btn.active { background: #0b2e1c; border-color: #006747; color: #52c47c; }
+    /* "All Games" sits apart from the six division buttons */
+    .div-btn-all { margin-right: 8px; border-right-width: 2px; border-right-color: #1c5638; }
 
     .sb-board {
       background: #04140c;
@@ -567,9 +615,18 @@
       transition: color 0.15s, text-shadow 0.15s;
     }
     .team-link:hover {
-      color: #fff;
+      color: #fff !important;
       text-shadow: 0 0 8px #52c47c;
       text-decoration: underline;
+    }
+    /* Club color chip beside a team abbreviation */
+    .team-chip {
+      display: inline-block;
+      width: 3px; height: 13px;
+      border-radius: 1px;
+      margin-right: 7px;
+      vertical-align: -2px;
+      opacity: 0.9;
     }
     .inning-table td.rhe-r {
       font-family: 'Oswald', sans-serif;
@@ -1213,6 +1270,7 @@
 <div id="scoreboard-view" class="hidden">
   <div id="scoreboard-view-inner" style="padding:28px 32px;max-width:1300px;margin:0 auto">
     <div class="div-selector">
+      <button class="div-btn div-btn-all" onclick="selectDivision(this,'All Games')">&#9670; All Games</button>
       <button class="div-btn active" onclick="selectDivision(this,'AL East')">AL East</button>
       <button class="div-btn" onclick="selectDivision(this,'AL Central')">AL Central</button>
       <button class="div-btn" onclick="selectDivision(this,'AL West')">AL West</button>
@@ -1339,13 +1397,17 @@
 <script>
   document.getElementById('player-name').addEventListener('keydown', e => { if (e.key === 'Enter') searchPlayer(); });
   document.getElementById('player-year').addEventListener('keydown', e => { if (e.key === 'Enter') searchPlayer(); });
+  // Blank year means "this season" — show that in the box rather than leaving it a mystery
+  document.getElementById('player-year').placeholder = new Date().getFullYear();
 
   let pendingName = '', pendingYear = '';
 
   async function searchPlayer(teamHint) {
+    const yearEl = document.getElementById('player-year');
     const name = teamHint ? pendingName : document.getElementById('player-name').value.trim();
-    const year = teamHint ? pendingYear : document.getElementById('player-year').value.trim();
-    if (!name || !year) return;
+    const year = (teamHint ? pendingYear : yearEl.value.trim()) || String(new Date().getFullYear());
+    if (!name) return;
+    yearEl.value = year;
     pendingName = name; pendingYear = year;
 
     const resultEl = document.getElementById('player-result');
@@ -1399,18 +1461,37 @@
   function renderPlayerCard(d) {
     const photoUrl = `https://img.mlbstatic.com/mlb-photos/image/upload/d_people:generic:headshot:67:current.png/w_213,q_auto:best/v1/people/${d.playerId}/headshot/67/current`;
 
+    const accent = teamAccentByName(d.team);
+
     let statsHtml = `
       <div id="stats-card">
+        <div class="team-stripe" style="background:linear-gradient(90deg, ${accent}, ${accent}22 70%, transparent)"></div>
         <div class="card-header">
           <div>
             <div class="player-name">${d.fullName}</div>
-            <div class="player-meta">${d.position} &nbsp;/&nbsp; ${d.team}</div>
+            <div class="player-meta">${d.position} &nbsp;/&nbsp; <span style="color:${accent}">${d.team}</span></div>
           </div>
           <div class="season-badge">
             <div class="yr">${d.season}</div>
             <div class="as-of">${d.asOf}</div>
           </div>
         </div>`;
+
+    if (d.streak) {
+      const st = d.streak;
+      const cls  = st.type === 'HITLESS' ? 'streak-cold'
+                 : st.type === 'NONE'    ? 'streak-none' : 'streak-hot';
+      const icon = st.type === 'HITLESS' ? '&#10052;'          // snowflake
+                 : st.type === 'NONE'    ? '&#9670;'           // diamond, matches nav glyphs
+                 : st.current            ? '&#128293;'         // fire — live streak
+                                         : '&#9733;';          // star — season best
+      statsHtml += `
+        <div class="streak-badge ${cls}">
+          <span class="streak-icon">${icon}</span>
+          <span class="streak-main">${st.label}</span>
+          <span class="streak-detail">${st.detail}</span>
+        </div>`;
+    }
 
     if (d.hitting) {
       const h = d.hitting;
@@ -1451,12 +1532,10 @@
         </div>`;
     }
 
-    statsHtml += `</div>`;
-
     // Recent Form section
     if (d.recentForm) {
       const rf = d.recentForm;
-      const isPitcher = !d.hitting;
+      const isPitcher = d.pitcherView;
       const seasonKey = isPitcher ? parseFloat(d.pitching?.era) : parseFloat(d.hitting?.avg);
 
       function heatClass(splitVal) {
@@ -1504,7 +1583,7 @@
         ? `<tr><th>SPAN</th><th>ERA</th><th>WHIP</th><th>IP</th><th>W-L</th><th>SO</th></tr>`
         : `<tr><th>SPAN</th><th>AVG</th><th>OPS</th><th>HR</th><th>RBI</th><th>K</th></tr>`;
 
-      statsHtml = statsHtml.replace('</div>', '') + `
+      statsHtml += `
         <div class="stat-section" style="border-top:1px solid #0d3220">
           <div class="stat-section-label">&#128293; Recent Form</div>
           <table class="form-table">
@@ -1515,9 +1594,16 @@
               ${splitRow('L30', rf.l30)}
             </tbody>
           </table>
-        </div>
-      </div>`;
+          <div class="form-legend">
+            <span><i class="heat-key heat-hot"></i>Hot</span>
+            <span><i class="heat-key heat-warm"></i>Steady</span>
+            <span><i class="heat-key heat-cold"></i>Cold</span>
+            <span class="form-legend-note">vs. ${isPitcher ? 'season ERA' : 'season AVG'}</span>
+          </div>
+        </div>`;
     }
+
+    statsHtml += `</div>`;
 
     const photoHtml = `
       <div class="player-photo-panel">
@@ -1594,19 +1680,34 @@
   }
 
   // ─── TAB SWITCHING ───────────────────────────────────────────
+  // Re-entering a tab shouldn't re-hit the MLB API when you were just there, but the data
+  // shouldn't be pinned for the whole session either — reload it if it's gone stale.
+  const TAB_TTL_MS = 5 * 60 * 1000;
+  const tabLoadedAt = {};
+  function loadCached(tab, loader) {
+    const now = Date.now();
+    if (tabLoadedAt[tab] && now - tabLoadedAt[tab] < TAB_TTL_MS) return;
+    tabLoadedAt[tab] = now;
+    loader();
+  }
+
   function switchTab(tab) {
     ['stats','scoreboard','schedule','roster','leaderboard','standings','playoff','news','timecapsule'].forEach(t => {
       document.getElementById(t + '-view').classList.toggle('hidden', t !== tab);
       document.getElementById('tab-' + t).classList.toggle('active', t === tab);
     });
-    if (tab === 'scoreboard' && !scoreboardInterval) startScoreboard();
-    if (tab === 'standings') loadStandings();
-    if (tab === 'schedule') initScheduleTeams();
-    if (tab === 'roster')   initRosterTeams();
-    if (tab === 'leaderboard') loadLeaderboards();
-    if (tab === 'playoff') loadPlayoffPicture();
-    if (tab === 'news') loadNews(0);
-    if (tab === 'timecapsule') loadTimeCapsule();
+
+    // Stop polling the scoreboard while it's off screen
+    if (tab !== 'scoreboard') stopScoreboard();
+    else if (!scoreboardInterval) startScoreboard();
+
+    if (tab === 'schedule')    initScheduleTeams();
+    if (tab === 'roster')      initRosterTeams();
+    if (tab === 'standings')   loadCached('standings',   loadStandings);
+    if (tab === 'leaderboard') loadCached('leaderboard', loadLeaderboards);
+    if (tab === 'playoff')     loadCached('playoff',     loadPlayoffPicture);
+    if (tab === 'news')        loadCached('news',        () => loadNews(0));
+    if (tab === 'timecapsule') loadCached('timecapsule', loadTimeCapsule);
   }
 
   // ─── SCOREBOARD ──────────────────────────────────────────────
@@ -1684,6 +1785,13 @@
     startCountdown();
   }
 
+  function stopScoreboard() {
+    clearInterval(scoreboardInterval);
+    clearInterval(countdownInterval);
+    scoreboardInterval = null;
+    countdownInterval = null;
+  }
+
   let countdownInterval = null;
   function startCountdown() {
     if (countdownInterval) clearInterval(countdownInterval);
@@ -1701,8 +1809,9 @@
     if (el) el.textContent = `Refresh in ${secs}s`;
   }
 
-  // Returns a stable key for a game
-  function gameKey(g) { return `${g.awayAbbrev}@${g.homeAbbrev}`; }
+  // Stable per-game key. gamePk is unique, so the two halves of a doubleheader
+  // don't share diff state the way AWAY@HOME would.
+  function gameKey(g) { return g.gamePk ? String(g.gamePk) : `${g.awayAbbrev}@${g.homeAbbrev}`; }
 
   // Returns true if this inning/score cell value changed vs previous snapshot
   function cellChanged(prev, type, idx) {
@@ -1748,6 +1857,10 @@
     // Build a fresh prevMap snapshot after this render
     const nextPrevMap = {};
 
+    // Per-game stagger step. Capped at 0.06s (the division-sized feel), but compressed
+    // on a full 15-game slate so the whole board still drops in within ~3.5s.
+    const staggerStep = Math.min(0.06, 3.5 / Math.max(1, games.length * (maxInnings + 3)));
+
     let rows = '';
     games.forEach((g, gameIdx) => {
       const key = gameKey(g);
@@ -1755,7 +1868,7 @@
       const isFirst = !prev;
 
       // Stagger delay only on first load; on refresh only changed tiles animate (delay=0)
-      const gameDelay = isFirst ? gameIdx * (maxInnings + 3) * 0.06 : 0;
+      const gameDelay = isFirst ? gameIdx * (maxInnings + 3) * staggerStep : 0;
 
       function makeTile(value, displayVal, changed, delay, extraClass) {
         if (!changed) {
@@ -1821,11 +1934,17 @@
 
       rows += `
         <tr>
-          <td class="team-col"><span class="team-link" onclick="goToSchedule(${g.awayTeamId})">${g.awayAbbrev}</span></td>
+          <td class="team-col">
+            <span class="team-chip" style="background:${teamAccent(g.awayAbbrev)}"></span>
+            <span class="team-link" style="color:${teamAccent(g.awayAbbrev)}" onclick="goToSchedule(${g.awayTeamId})">${g.awayAbbrev}</span>
+          </td>
           ${awayInn}${awayR}${awayH}${awayE}
         </tr>
         <tr>
-          <td class="team-col"><span class="team-link" onclick="goToSchedule(${g.homeTeamId})">${g.homeAbbrev}</span></td>
+          <td class="team-col">
+            <span class="team-chip" style="background:${teamAccent(g.homeAbbrev)}"></span>
+            <span class="team-link" style="color:${teamAccent(g.homeAbbrev)}" onclick="goToSchedule(${g.homeTeamId})">${g.homeAbbrev}</span>
+          </td>
           ${homeInn}${homeR}${homeH}${homeE}
         </tr>
         ${g.isLive ? `
@@ -1907,7 +2026,7 @@
     boardEl.innerHTML = `
       <div class="sb-board">
         <div class="sb-board-header">
-          <span class="sb-board-title">${hasLive ? '<span class="live-dot"></span>' : ''}${currentDivision}</span>
+          <span class="sb-board-title">${hasLive ? '<span class="live-dot"></span>' : ''}${currentDivision}${currentDivision === 'All Games' ? ` &nbsp;·&nbsp; ${games.length} GAMES` : ''}</span>
           <span class="sb-last-updated">Updated ${updatedStr} &nbsp;·&nbsp; <span id="sb-countdown">${scoreboardDateStr(currentScoreDate) === scoreboardDateStr(new Date()) ? 'Refresh in 30s' : ''}</span></span>
         </div>
         <table class="inning-table">
@@ -2247,12 +2366,13 @@
         const strCode = t.streak || '-';
         const strClass = strCode.startsWith('W') ? 'streak-w' : strCode.startsWith('L') ? 'streak-l' : '';
         const rdSign = t.runDiff > 0 ? '+' : '';
+        const accent = teamAccentById(t.teamId);
         return `<tr class="${i===0?'first-row':''}">
-          <td class="team-col${isLeader?' div-leader':''}">
+          <td class="team-col${isLeader?' div-leader':''}" style="box-shadow:inset 3px 0 0 ${accent}">
             <img src="https://www.mlbstatic.com/team-logos/team-cap-on-dark/${t.teamId}.svg"
                  style="width:18px;height:18px;vertical-align:middle;margin-right:6px;opacity:0.85"
                  onerror="this.style.display='none'"/>
-            <span class="team-link" onclick="goToSchedule(${t.teamId})">${t.teamName}</span>
+            <span class="team-link" style="color:${accent}" onclick="goToSchedule(${t.teamId})">${t.teamName}</span>
           </td>
           <td class="wl">${t.wins}-${t.losses}</td>
           <td class="pct">${t.pct}</td>
@@ -2337,7 +2457,7 @@
     }
     const today = new Date().toISOString().slice(0,10);
     const games = data.games || [];
-    const teamColor = TEAM_COLORS[data.teamName] || TEAM_COLORS[data.teamAbbrev] || '#006747';
+    const teamColor = teamAccent(data.teamAbbrev);
 
     // Split into recent (last 15 completed + live) and upcoming
     const completed = games.filter(g => g.result === 'W' || g.result === 'L' || g.result === 'Live');
@@ -2372,7 +2492,7 @@
     const upcomingNext = upcoming.slice(0, 20);
 
     el.innerHTML = `
-      <div class="schedule-record" style="display:flex;align-items:center;gap:16px;color:${teamColor};filter:brightness(1.5)">
+      <div class="schedule-record" style="display:flex;align-items:center;gap:16px;color:${teamColor}">
         <img src="https://www.mlbstatic.com/team-logos/${data.teamId}.svg" style="width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 0 6px ${teamColor}88);cursor:pointer" onclick="goToRoster(${data.teamId})" onerror="this.style.display='none'"/>
         <div>
           <div style="font-size:1.3rem;letter-spacing:2px">${data.teamName}</div>
@@ -2414,14 +2534,15 @@
       const gbStr = s.gb && s.gb !== '-' ? (s.gb.startsWith('+') ? `<span style="color:#006747">${s.gb}</span>` : s.gb) : '—';
       const wcDivider = s.seed === 4 ? 'wc-divider' : '';
       const wcLabel  = s.seed === 4 ? `<div class="playoff-wc-label">WILD CARD</div>` : '';
-      return `${wcLabel}<div class="playoff-seed-row ${isDivLeader?'div-leader':'wc-row'} ${wcDivider} ${isElim?'eliminated':''}">
+      const accent = teamAccentById(s.teamId);
+      return `${wcLabel}<div class="playoff-seed-row ${isDivLeader?'div-leader':'wc-row'} ${wcDivider} ${isElim?'eliminated':''}" style="box-shadow:inset 3px 0 0 ${accent}">
         <div class="seed-num">${s.seed}</div>
         <div class="seed-logo">
           <img src="https://www.mlbstatic.com/team-logos/team-cap-on-dark/${s.teamId}.svg"
                onerror="this.style.display='none'" onclick="goToSchedule(${s.teamId})" class="team-link" style="cursor:pointer"/>
         </div>
         <div class="seed-info">
-          <div class="seed-name"><span class="team-link" onclick="goToSchedule(${s.teamId})">${s.teamAbbrev}</span> ${clinch}</div>
+          <div class="seed-name"><span class="team-link" style="color:${accent}" onclick="goToSchedule(${s.teamId})">${s.teamAbbrev}</span> ${clinch}</div>
           <div class="seed-div">${isDivLeader ? s.divisionName : 'Wild Card'}</div>
         </div>
         <div class="seed-wl">${s.wins}-${s.losses}</div>
@@ -2446,19 +2567,111 @@
       </div>`;
   }
 
+  // MLB moved Arizona to AZ and Oakland to ATH; both spellings are kept so a lookup
+  // can't silently fall through to the default green.
   const TEAM_COLORS = {
-    ARI: '#A71930', ATL: '#13274F', BAL: '#DF4601', BOS: '#BD3039',
+    AZ:  '#A71930', ARI: '#A71930', ATL: '#13274F', BAL: '#DF4601', BOS: '#BD3039',
     CHC: '#CC3433', CWS: '#000000', CIN: '#C6011F', CLE: '#E31937',
     COL: '#333366', DET: '#0C2C56', HOU: '#EB6E1F', KC:  '#004687',
     LAA: '#BA0021', LAD: '#005A9C', MIA: '#0077C8', MIL: '#B6922E',
-    MIN: '#002B5C', NYM: '#FF5910', NYY: '#003087', OAK: '#003831',
+    MIN: '#002B5C', NYM: '#FF5910', NYY: '#003087', ATH: '#003831', OAK: '#003831',
     PHI: '#E81828', PIT: '#FDB827', SD:  '#7F411C', SEA: '#005C5C',
-    SF:  '#8B6F4E', STL: '#C41E3A', TB:  '#8FBCE6', TEX: '#003278',
+    SF:  '#FD5A1E', STL: '#C41E3A', TB:  '#8FBCE6', TEX: '#003278',
     TOR: '#134A8E', WSH: '#AB0003',
   };
 
   function teamColor(abbrev) {
     return TEAM_COLORS[abbrev] || '#16472e';
+  }
+
+  // ─── TEAM ACCENTS ────────────────────────────────────────────
+  // Club colors are picked to work on white. Half of them — Yankee navy, White Sox black,
+  // Tiger navy — vanish against this board. Keep the hue and lift only as far as it takes
+  // to read on dark, so clubs stay recognizable and stay distinct from each other.
+  const FALLBACK_ACCENT = '#52c47c';
+  const BOARD_BG = '#04140c';
+  const MIN_CONTRAST = 4.5;
+  const accentCache = {};
+
+  // Four clubs the lift can't solve, because the problem isn't brightness:
+  //   ATH / SEA — their greens land on top of the board's own green
+  //   SD        — brown lifts into salmon and stops looking like brown
+  // Each falls back to a real club color, not an invented one.
+  const TEAM_ACCENT_OVERRIDES = {
+    ATH: '#D99A1F', OAK: '#D99A1F',  // Athletics gold — the other half of green-and-gold,
+                                     // pitched deeper than Pittsburgh's brighter gold
+    SEA: '#4EC8D8',                  // northwest green pushed to aqua, clear of the board
+    SD:  '#B87A45',                  // Padres brown, kept brown instead of lifted to pink
+  };
+
+  function relLuminance(hex) {
+    const ch = [1, 3, 5].map(i => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+
+  function contrastOnBoard(hex) {
+    const a = relLuminance(hex), b = relLuminance(BOARD_BG);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  function hslToHex(h, s, l) {
+    const f = n => {
+      const k = (n + h * 12) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const c = l - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
+      return Math.round(255 * c).toString(16).padStart(2, '0');
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
+
+  function teamAccent(abbrev) {
+    if (!abbrev) return FALLBACK_ACCENT;
+    if (accentCache[abbrev]) return accentCache[abbrev];
+    if (TEAM_ACCENT_OVERRIDES[abbrev]) return accentCache[abbrev] = TEAM_ACCENT_OVERRIDES[abbrev];
+    const hex = TEAM_COLORS[abbrev];
+    if (!hex) return FALLBACK_ACCENT;
+
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), span = max - min;
+    let h = 0, s = 0, l = (max + min) / 2;
+    if (span) {
+      s = l > 0.5 ? span / (2 - max - min) : span / (max + min);
+      h = max === r ? ((g - b) / span + (g < b ? 6 : 0))
+        : max === g ? (b - r) / span + 2
+                    : (r - g) / span + 4;
+      h /= 6;
+    }
+
+    // Lift only as far as the color needs to clear the board. Clamping everything into
+    // one narrow band made every navy the same navy and every red the same red; stopping
+    // at the contrast threshold keeps Dodger blue and Yankee navy telling themselves apart,
+    // and leaves already-bright clubs (Pirates gold, Astros orange) exactly as they are.
+    // Stop the moment it clears the board. Overshooting the threshold turns the saturated
+    // reds — Boston most of all — into pastel pink, which is a worse failure than two
+    // navy clubs landing on a similar blue.
+    const sat = s > 0 ? Math.max(s, 0.45) : 0;
+    let accent = hslToHex(h, sat, l);
+    while (contrastOnBoard(accent) < MIN_CONTRAST && l < 0.85) {
+      l = Math.min(l + 0.01, 0.85);
+      accent = hslToHex(h, sat, l);
+    }
+    accentCache[abbrev] = accent;
+    return accent;
+  }
+
+  function teamAccentById(teamId) {
+    const t = MLB_TEAMS.find(t => t.id === teamId);
+    return t ? teamAccent(t.abbrev) : FALLBACK_ACCENT;
+  }
+
+  function teamAccentByName(teamName) {
+    const t = MLB_TEAMS.find(t => t.name === teamName);
+    return t ? teamAccent(t.abbrev) : FALLBACK_ACCENT;
   }
 
   async function toggleLineup(btn, gamePk, awayAbbrev, homeAbbrev) {
@@ -2545,14 +2758,14 @@
       if (!plays) return '<p style="color:#1a4830;font-size:0.7rem;padding:8px">No play data</p>';
       const homeWP = plays.homeWinProbability ?? 50;
       const awayWP = plays.awayWinProbability ?? 50;
-      const awayColor = teamColor(awayAbbrev);
-      const homeColor = teamColor(homeAbbrev);
+      const awayColor = teamAccent(awayAbbrev);
+      const homeColor = teamAccent(homeAbbrev);
       const wpBar = `
         <div class="wp-bar-wrap">
           <div class="wp-bar-label">
-            <span style="color:${awayColor};filter:brightness(1.6)">${awayAbbrev} <span class="wp-pct">${awayWP.toFixed(1)}%</span></span>
+            <span style="color:${awayColor}">${awayAbbrev} <span class="wp-pct">${awayWP.toFixed(1)}%</span></span>
             <span>WIN PROBABILITY</span>
-            <span style="color:${homeColor};filter:brightness(1.6)"><span class="wp-pct">${homeWP.toFixed(1)}%</span> ${homeAbbrev}</span>
+            <span style="color:${homeColor}"><span class="wp-pct">${homeWP.toFixed(1)}%</span> ${homeAbbrev}</span>
           </div>
           <div class="wp-bar">
             <div class="wp-bar-away" style="width:${awayWP}%;background:${awayColor}"></div>
@@ -2563,7 +2776,7 @@
       const halfSymbol = h => h === 'top' ? '▲' : '▼';
       const playStyle  = p => {
         const c = p.halfInning === 'top' ? awayColor : homeColor;
-        return 'color:' + c + ';filter:brightness(1.6)';
+        return 'color:' + c;
       };
       const recentItems = (plays.recentPlays || []).map(p => `
         <div class="play-item${p.isScoringPlay?' scoring':''}" style="${playStyle(p)}">
@@ -2633,7 +2846,7 @@
       return;
     }
 
-    const teamColor = TEAM_COLORS[data.teamAbbrev] || '#006747';
+    const teamColor = teamAccent(data.teamAbbrev);
     const logoUrl = `https://www.mlbstatic.com/team-logos/${data.teamId}.svg`;
 
     function rosterTable(players, isPitcher) {
@@ -2688,7 +2901,7 @@
 
     const playerCount = (data.pitchers?.length||0)+(data.catchers?.length||0)+(data.infielders?.length||0)+(data.outfielders?.length||0)+(data.dh?.length||0);
     board.innerHTML = `
-      <div class="schedule-record" style="display:flex;align-items:center;gap:16px;color:${teamColor};filter:brightness(1.5)">
+      <div class="schedule-record" style="display:flex;align-items:center;gap:16px;color:${teamColor}">
         <img src="${logoUrl}" alt="${data.teamName}"
              style="width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 0 6px ${teamColor}88);cursor:pointer"
              onclick="goToSchedule(${data.teamId})"
@@ -2751,8 +2964,8 @@
       return `
       <tr>
         <td class="rank">${e.rank}</td>
-        <td class="player" onclick="loadPlayerFromLeader('${e.playerName}', new Date().getFullYear())">${e.playerName}</td>
-        <td class="team">
+        <td class="player" onclick="loadPlayerFromLeader('${e.playerName.replace(/'/g, "\\'")}', new Date().getFullYear())">${e.playerName}</td>
+        <td class="team" style="color:${teamAccent(abbrev)}">
           <img src="https://www.mlbstatic.com/team-logos/team-cap-on-dark/${e.teamId}.svg"
                style="width:14px;height:14px;vertical-align:middle;margin-right:4px;opacity:0.75" onerror="this.style.display='none'"/>
           ${abbrev}

@@ -15,8 +15,24 @@ public class PlayerStatsResponse {
     public String careerBestEraYear;
     public HittingStats hitting;
     public PitchingStats pitching;
+    /** True when this player should be read as a pitcher (drives recent-form and streak stat group). */
+    public boolean pitcherView;
     public RecentForm recentForm;
+    public Streak streak;
     public String error;
+
+    /**
+     * Current hitting / scoreless-outing streak for the season in view.
+     * For past seasons this holds that season's longest streak instead (current = false).
+     */
+    public static class Streak {
+        /** HIT | HITLESS | SCORELESS | NONE */
+        public String type;
+        public int games;
+        public String label;   // headline, e.g. "12-GAME HIT STREAK"
+        public String detail;  // supporting line, e.g. "18-FOR-48 · 4 HR · SINCE JUL 22"
+        public boolean current; // true = active streak, false = season-best (historical seasons)
+    }
 
     public static class RecentForm {
         public SplitLine l7;

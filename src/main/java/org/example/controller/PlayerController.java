@@ -34,10 +34,14 @@ public class PlayerController {
     @GetMapping("/player")
     public PlayerStatsResponse getPlayer(
             @RequestParam String name,
-            @RequestParam String year,
+            @RequestParam(required = false) String year,
             @RequestParam(required = false) String team) {
-        log.info("GET /api/player name={} year={} team={}", name, year, team);
-        return playerService.getPlayerStats(name, year, team);
+        // No year given means the season in progress
+        String season = (year != null && !year.isBlank())
+                ? year.trim()
+                : String.valueOf(java.time.Year.now().getValue());
+        log.info("GET /api/player name={} year={} team={}", name, season, team);
+        return playerService.getPlayerStats(name, season, team);
     }
 
     @GetMapping("/leaders")
