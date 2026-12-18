@@ -23,7 +23,7 @@ A Fenway Park-inspired MLB stats web application built with **Java Spring Boot**
 
 ## Tech Stack
 
-- **Java 17** + **Spring Boot 3.2**
+- **Java 17** + **Spring Boot 4.2**
 - **org.json** for MLB API JSON parsing
 - **Java HttpClient** for all outbound API calls
 - **SLF4J / Logback** for logging
